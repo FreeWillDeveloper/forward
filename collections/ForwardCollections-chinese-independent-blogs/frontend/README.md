@@ -67,9 +67,16 @@ npx wrangler login
 npx wrangler d1 create independent-blogs   # 把输出的 database_id 填进 wrangler.jsonc
 npx wrangler secret put ADMIN_TOKEN
 # 在 wrangler.jsonc 里把 SITE_URL 设为正式域名（canonical、sitemap、RSS 都用它）
-npm run deploy                              # 执行远程迁移并部署
+npm run deploy                              # 本地手动执行远程迁移并部署
 curl -N -X POST -H "Authorization: Bearer <token>" "https://<域名>/api/admin/crawl?all=1&favicons=all"   # 首次全量抓取
 ```
+
+推送到 master 时，`.github/workflows/deploy.yml` 会自动执行 D1 迁移并部署（改动 `frontend/` 或 `scripts/lib/` 时触发，也可手动运行）。仓库的 Actions secrets 需要配置：
+
+- `CLOUDFLARE_API_TOKEN`：API token，权限为 Workers Scripts: Edit、D1: Edit、Workers Routes: Edit、Zone: Read，账号资源选当前账号，Zone 资源选站点域名。
+- `CLOUDFLARE_ACCOUNT_ID`：Cloudflare 账号 ID（`npx wrangler whoami` 可以查看）。
+
+Worker 的 secrets（如 `ADMIN_TOKEN`）保存在 Cloudflare，不需要放进 GitHub。
 
 之后定时任务每小时抓取「到期」的博客：30 天内有更新的每 1 小时，一年内有更新的每 3 小时，其余每 12 小时。抓取失败不到 1 天的保持原频率（可能只是临时故障），1–7 天 12 小时一次；连续 7 天失败标记为「疑似失效」，3 天一次，30 天后 7 天一次；超过 90 天标记为「已失效」，每 90 天检查一次（博客可能复活）。恢复后自动回到正常频率；在 CSV 里改了 feed 地址会立即重新抓取。临时错误（网络错误、429、5xx）会在同一轮里重试一次。手动抓取不带 `all=1` 时也只抓到期的博客。域名在 Cloudflare 的话，在 Worker 的 Settings → Domains & Routes 里添加自定义域名即可。
 
@@ -81,10 +88,28 @@ curl -N -X POST -H "Authorization: Bearer <token>" "https://<域名>/api/admin/c
 - 屏蔽博客：在博客主页点击「屏蔽」或「取消屏蔽」；被屏蔽博客的文章只对当前用户隐藏，在自己主页的「屏蔽的博客」标签管理。
 - 头像：GitHub 用户登录时把 GitHub 头像复制到本站（githubusercontent.com 在国内常常打不开）；也可以在 `/settings` 上传，浏览器先裁剪压缩成 160×160 再上传。只接受 PNG/JPEG/WebP/GIF。
 - `/icons/*` 和 `/avatars/*` 的响应带 `Content-Security-Policy: sandbox` 和 `nosniff`：favicon 可能是 SVG，直接打开时不能在本站执行脚本。
-- 站内信：有人回复你的评论时，右上角「消息」显示未读数，`/notifications` 查看，打开即标为已读。回复自己不通知；回复被删除时通知一起删除。
+- 站内信：有人回复你的评论，或评论你认领的博客时，右上角「消息」显示未读数，`/notifications` 查看，打开即标为已读。自己的回复不通知；评论被删除时通知一起删除。
 - 文章讨论页有评论后才允许搜索引擎收录，并进入 sitemap。
 - 本地开发时 `.dev.vars` 里的 `EMAIL_DEV_LOG=1` 会把验证码打印到 `wrangler dev` 的输出里，不真正发信。
 - 设为管理员（可以删除任何评论）：`npx wrangler d1 execute independent-blogs --remote --command "UPDATE users SET is_admin = 1 WHERE username = '<用户名>'"`
+
+## 认领博客
+
+博客页面的「认领这个博客」需要登录；认领后博客页显示「✓ 已认领」和认领人，有博客的用户页（`/u/<用户名>`）最前面会多一个「博客」标签页列出认领的博客，认领人在该博客文章下的评论带「博主」标识，新评论会收到站内信。一个博客只能有一个已验证的认领人，未验证的申请可以多人同时存在，先验证成功的人获得认领。
+
+验证码是 128 位随机数（32 个十六进制字符），保存在 `blog_claims` 表里，7 天内有效；每 30 秒最多验证一次。三种验证方式任选一种（页面会给出具体的记录值或标签）：
+
+1. **DNS TXT（推荐）**：在 `_indi.<博客域名>` 添加 `indi-verify=<token>`。博客本身打不开时也能用。用 `www.` 的博客，记录放在 `_indi.www.example.com` 或 `_indi.example.com` 都可以。
+2. **HTML meta 标签**：把 `<meta name="indi-site-verification" content="<token>">` 加到博客首页的 `<head>` 里。Worker 只检查 CSV 里登记的那个博客地址，不会请求用户提交的其他 URL。
+3. **GitHub Pages**：`<github_login>.github.io` 的博客，登录的 GitHub 账号匹配就直接通过。
+
+认领人可以随时在认领页取消认领。博客换主人时，目前由管理员删除原认领记录后让新主人重新认领：
+
+```sh
+npx wrangler d1 execute independent-blogs --remote --command "DELETE FROM blog_claims WHERE blog_id = (SELECT id FROM blogs WHERE num = <博客编号>)"
+```
+
+认领不会改动博客的名称、RSS 或标签，这些仍然以 `blogs-original.csv` 为准。无法验证时（例如博客已经无法访问、域名已经过期）请联系管理员处理。
 
 上线前需要：
 
