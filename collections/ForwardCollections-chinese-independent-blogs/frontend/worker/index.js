@@ -44,14 +44,19 @@ const fromSnapshot = (b) => ({
 const toPost = (r) => ({
   id: r.id, url: r.url, title: r.title, summary: r.summary, published_at: r.published_at,
   score: r.score, comment_count: r.comment_count,
-  blog: { id: r.blog_id, num: r.num, name: r.name, icon: r.icon_key ? `/icons/${r.icon_key}` : undefined },
+  blog: {
+    id: r.blog_id, num: r.num, name: r.name, icon: r.icon_key ? `/icons/${r.icon_key}` : undefined,
+    owner: r.owner_username ?? undefined,
+  },
 });
 
 async function latestPosts(db, { cat = '', limit, offset = 0, userId = null }) {
   const { results } = await db.prepare(`
     SELECT p.id, p.url, p.title, p.summary, p.published_at, p.score, p.comment_count,
-           b.id AS blog_id, b.num, b.name, b.icon_key
+           b.id AS blog_id, b.num, b.name, b.icon_key, ou.username AS owner_username
     FROM posts p JOIN blogs b ON b.id = p.blog_id
+    LEFT JOIN blog_claims bc ON bc.blog_id = b.id AND bc.verified_at IS NOT NULL
+    LEFT JOIN users ou ON ou.id = bc.user_id AND ou.banned = 0
     WHERE b.removed = 0 AND b.dead_since IS NULL
       AND (? = '' OR b.categories LIKE ?)
       AND NOT EXISTS (
@@ -390,8 +395,10 @@ app.get('/u/:username/upvoted', async (c) => {
   if (!profile) return notFound(c, stats);
   const { results } = await db.prepare(`
     SELECT p.id, p.url, p.title, p.summary, p.published_at, p.score, p.comment_count,
-           b.id AS blog_id, b.num, b.name, b.icon_key
+           b.id AS blog_id, b.num, b.name, b.icon_key, ou.username AS owner_username
     FROM votes v JOIN posts p ON p.id = v.post_id JOIN blogs b ON b.id = p.blog_id
+    LEFT JOIN blog_claims bc ON bc.blog_id = b.id AND bc.verified_at IS NOT NULL
+    LEFT JOIN users ou ON ou.id = bc.user_id AND ou.banned = 0
     WHERE v.user_id = ? AND b.removed = 0 ORDER BY v.created_at DESC LIMIT 30`).bind(profile.id).all();
   const posts = results.map(toPost);
   return c.html(userUpvotedPage({ ...base(c, stats), profile, posts, voted: await postVotes(c, posts) }));
@@ -422,18 +429,19 @@ app.get('/b/:num{[0-9]+}/followers', async (c) => {
   return c.html(blogFollowersPage({ ...base(c, stats), blog, people }));
 });
 
-// Replies to your comments. Viewing the page marks them all read.
+// Replies to your comments, comments on your blog, and upvotes. Viewing the
+// page marks them all read.
 app.get('/notifications', async (c) => {
   const user = c.get('user');
   if (!user) return c.redirect('/login?next=/notifications');
   const db = c.env.DB;
   const { results: items } = await db.prepare(`
-    SELECT n.id, n.type, n.created_at, n.read_at, c.id AS comment_id, c.body, c.post_id,
+    SELECT n.id, n.type, n.created_at, n.read_at, n.post_id, n.comment_id, c.body,
            u.username AS actor, u.avatar_url AS actor_avatar, p.title AS post_title
     FROM notifications n
-    JOIN comments c ON c.id = n.comment_id
-    JOIN users u ON u.id = c.user_id
-    JOIN posts p ON p.id = c.post_id
+    LEFT JOIN comments c ON c.id = n.comment_id
+    JOIN users u ON u.id = COALESCE(n.actor_id, c.user_id)
+    JOIN posts p ON p.id = COALESCE(n.post_id, c.post_id)
     WHERE n.user_id = ? ORDER BY n.created_at DESC LIMIT 100`).bind(user.id).all();
   if (user.unread) {
     await db.prepare('UPDATE notifications SET read_at = ? WHERE user_id = ? AND read_at IS NULL').bind(nowSec(), user.id).run();
@@ -455,8 +463,10 @@ async function following(c) {
     db.prepare('SELECT COUNT(*) AS n FROM follows WHERE user_id = ?').bind(user.id),
     db.prepare(`
       SELECT p.id, p.url, p.title, p.summary, p.published_at, p.score, p.comment_count,
-             b.id AS blog_id, b.num, b.name, b.icon_key
+             b.id AS blog_id, b.num, b.name, b.icon_key, ou.username AS owner_username
       FROM follows f JOIN posts p ON p.blog_id = f.blog_id JOIN blogs b ON b.id = f.blog_id
+      LEFT JOIN blog_claims bc ON bc.blog_id = b.id AND bc.verified_at IS NOT NULL
+      LEFT JOIN users ou ON ou.id = bc.user_id AND ou.banned = 0
       WHERE f.user_id = ? AND b.removed = 0
       ORDER BY p.published_at DESC LIMIT ? OFFSET ?`).bind(user.id, FOLLOWING_PAGE_SIZE + 1, (page - 1) * FOLLOWING_PAGE_SIZE),
   ]);

@@ -51,8 +51,10 @@ export async function hotPosts(db, userId = null) {
   const t = now();
   const { results } = await db.prepare(`
     SELECT p.id, p.url, p.title, p.summary, p.published_at, p.score, p.comment_count,
-           b.id AS blog_id, b.num, b.name, b.icon_key
+           b.id AS blog_id, b.num, b.name, b.icon_key, ou.username AS owner_username
     FROM posts p JOIN blogs b ON b.id = p.blog_id
+    LEFT JOIN blog_claims bc ON bc.blog_id = b.id AND bc.verified_at IS NOT NULL
+    LEFT JOIN users ou ON ou.id = bc.user_id AND ou.banned = 0
     WHERE (p.published_at > ? OR ((p.score > 0 OR p.comment_count > 0) AND p.published_at > ?))
       AND b.removed = 0 AND b.dead_since IS NULL
       AND NOT EXISTS (
@@ -88,18 +90,30 @@ export function registerDiscussRoutes(app) {
     if (blocked) return blocked;
     const user = c.get('user');
     const db = c.env.DB;
-    const post = await db.prepare('SELECT id FROM posts WHERE id = ?').bind(postId).first();
+    const post = await db.prepare(`
+      SELECT p.id, CASE WHEN o.id IS NOT NULL THEN bc.user_id END AS owner_id
+      FROM posts p
+      LEFT JOIN blog_claims bc ON bc.blog_id = p.blog_id AND bc.verified_at IS NOT NULL
+      LEFT JOIN users o ON o.id = bc.user_id AND o.banned = 0
+      WHERE p.id = ?`).bind(postId).first();
     if (!post) return c.text('Not found', 404);
 
     const existing = await db.prepare('SELECT 1 FROM votes WHERE user_id = ? AND post_id = ?').bind(user.id, postId).first();
+    const t = now();
     await db.batch(existing
       ? [
           db.prepare('DELETE FROM votes WHERE user_id = ? AND post_id = ?').bind(user.id, postId),
           db.prepare('UPDATE posts SET score = MAX(score - 1, 0) WHERE id = ?').bind(postId),
+          // Taking the vote back also takes back the owner's notification
+          db.prepare("DELETE FROM notifications WHERE type = 'post_vote' AND post_id = ? AND actor_id = ?").bind(postId, user.id),
         ]
       : [
-          db.prepare('INSERT OR IGNORE INTO votes (user_id, post_id, created_at) VALUES (?, ?, ?)').bind(user.id, postId, now()),
+          db.prepare('INSERT OR IGNORE INTO votes (user_id, post_id, created_at) VALUES (?, ?, ?)').bind(user.id, postId, t),
           db.prepare('UPDATE posts SET score = score + 1 WHERE id = ?').bind(postId),
+          ...(post.owner_id && post.owner_id !== user.id
+            ? [db.prepare("INSERT OR IGNORE INTO notifications (user_id, type, actor_id, post_id, created_at) VALUES (?, 'post_vote', ?, ?, ?)")
+                .bind(post.owner_id, user.id, postId, t)]
+            : []),
         ]);
     purgePostPage(c, postId);
     purgePage(c, `/u/${user.username}/upvoted`);
@@ -125,12 +139,18 @@ export function registerDiscussRoutes(app) {
 
     const existing = await db.prepare('SELECT 1 FROM comment_votes WHERE user_id = ? AND comment_id = ?').bind(user.id, commentId).first();
     const delta = existing ? -1 : 1;
+    const t = now();
     await db.batch([
       existing
         ? db.prepare('DELETE FROM comment_votes WHERE user_id = ? AND comment_id = ?').bind(user.id, commentId)
-        : db.prepare('INSERT OR IGNORE INTO comment_votes (user_id, comment_id, created_at) VALUES (?, ?, ?)').bind(user.id, commentId, now()),
+        : db.prepare('INSERT OR IGNORE INTO comment_votes (user_id, comment_id, created_at) VALUES (?, ?, ?)').bind(user.id, commentId, t),
       db.prepare('UPDATE comments SET score = MAX(score + ?, 0) WHERE id = ?').bind(delta, commentId),
       db.prepare('UPDATE users SET karma = MAX(karma + ?, 0) WHERE id = ?').bind(delta, comment.user_id),
+      // Tell the comment's author, and take the notification back on unvote
+      existing
+        ? db.prepare("DELETE FROM notifications WHERE type = 'comment_vote' AND comment_id = ? AND actor_id = ?").bind(commentId, user.id)
+        : db.prepare("INSERT OR IGNORE INTO notifications (user_id, type, actor_id, post_id, comment_id, created_at) VALUES (?, 'comment_vote', ?, ?, ?, ?)")
+            .bind(comment.user_id, user.id, comment.post_id, commentId, t),
     ]);
     purgePostPage(c, comment.post_id);
     if (wantsJson(c)) {
