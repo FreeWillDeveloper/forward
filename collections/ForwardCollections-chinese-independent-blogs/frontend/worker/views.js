@@ -9,7 +9,8 @@ export const SITE_NAME = 'Indi';
 export const SITE_TAGLINE = '中文独立博客';
 // Bump this when style.css changes: the file itself is cached for 10 minutes,
 // and an old stylesheet with new markup can break the comment/discussion layout.
-const CSS_VERSION = '20261205-3';
+const CSS_VERSION = '20261206-3';
+const JS_VERSION = '20261206-2';
 const TZ = 'Asia/Shanghai';
 const DAY = 86400;
 
@@ -141,7 +142,7 @@ function breadcrumbs(site, items) {
 const NAV = [
   ['latest', '/latest', '最新'],
   ['discussions', '/discussions', '讨论'],
-  ['following', '/following', '我的关注'],
+  ['following', '/following', '关注'],
 ];
 
 // Shown when "每小时抓取一次 RSS" is clicked; keep in sync with nextCheckIn in crawl.js
@@ -618,12 +619,15 @@ function formatBody(text) {
   return raw(linked.split(/\n{2,}/).map((p) => `<p>${p.replace(/\n/g, '<br>')}</p>`).join(''));
 }
 
-function replyForm(postId, parentId) {
+function replyForm(postId, parentId, { showLogout = false } = {}) {
   return html`<form class="comment-form" method="post" action="/comment">
     <input type="hidden" name="post_id" value="${postId}">
     ${parentId ? html`<input type="hidden" name="parent_id" value="${parentId}">` : ''}
     <textarea name="body" rows="${parentId ? 2 : 3}" maxlength="5000" required placeholder="${parentId ? '写下你的回复' : '说说你的看法'}"></textarea>
-    <button type="submit" class="btn primary">${parentId ? '回复' : '发表评论'}</button>
+    <div class="comment-form-actions">
+      ${showLogout ? html`<button type="button" class="link-button" data-embed-logout>退出登录</button>` : ''}
+      <button type="submit" class="btn primary">${parentId ? '回复' : '发表评论'}</button>
+    </div>
   </form>`;
 }
 
@@ -670,17 +674,17 @@ function commentTree(comments, { post, user, voted, now, ownerId, embed = false 
 export function commentsSection({ post, comments, user, voted, now, ownerId, embed = false, error = '' }) {
   const postPath = `/p/${post.id}`;
   return html`<section class="comments" id="comments">
-    <h2 class="section-title">${post.comment_count ? `${post.comment_count} 条评论` : '讨论'}</h2>
+    <h2 class="section-title">${post.comment_count ? `${post.comment_count} 条评论` : '讨论'}${embed ? html`<span class="embed-powered"> – 由 <a href="/p/${post.id}" target="_blank" rel="noopener">indi.blog</a> 驱动</span>` : ''}</h2>
     <div id="comment-form">
       ${error ? html`<p class="form-error" role="alert">${error}</p>` : ''}
       ${user
         ? user.username
-          ? replyForm(post.id)
+          ? replyForm(post.id, null, { showLogout: embed })
           : html`<p class="empty-note"><a href="/settings?next=${encodeURIComponent(postPath)}" target="_blank" rel="noopener">设置用户名</a>后就可以参与讨论。</p>`
         : embed
           ? html`<div class="comment-form">
               <textarea name="body" rows="3" maxlength="5000" placeholder="说说你的看法"></textarea>
-              <button type="button" class="btn primary" data-embed-login>登录 Indi 以评论</button>
+              <button type="button" class="btn primary" data-embed-login>登录</button>
             </div>`
           : html`<p class="login-prompt"><a class="btn" href="/login?next=${encodeURIComponent(postPath)}" rel="nofollow">登录后参与讨论</a></p>`}
     </div>
@@ -772,12 +776,8 @@ export function embedPage({ site, post, comments, user, commentVoted, ownerId, n
 <main class="embed-wrap" id="indi-embed" data-post="${post.id}">
   <div id="embed-status" class="embed-status" role="status" aria-live="polite"></div>
   ${commentsSection({ post, comments, user, voted: commentVoted, now, ownerId, embed: true, error })}
-  <footer class="embed-foot">
-    <a href="/p/${post.id}" target="_blank" rel="noopener">在 Indi 打开</a>
-    <button type="button" class="link-button" data-embed-logout hidden>退出登录</button>
-  </footer>
 </main>
-<script src="/embed-client.js" defer></script>
+<script src="/embed-client.js?v=${JS_VERSION}" defer></script>
 </body>
 </html>`;
 }
@@ -854,8 +854,9 @@ ${csp}
     description: '在自己的博客文章页嵌入 Indi 评论区，支持 GitHub 和邮箱验证码登录。',
     body: html`<article class="embed-help">
       <h1 class="page-title">把 Indi 评论嵌入你的博客</h1>
+      <p> <a href="https://t9t.io/blog/zh/8">Example</a> 
       <p>${blog ? html`正在为 <a href="/b/${blog.num}">${blog.name}</a> 配置。` : ''}嵌入后读者可以在你的文章页直接看评论、登录和回复；评论和 Indi 的 <code>/p/&lt;id&gt;</code> 页面是同一份数据。</p>
-      <p class="note">只支持已经被 Indi 收录的 RSS 文章。博客还没收录的话，先去 <a href="https://github.com/timqian/chinese-independent-blogs" target="_blank" rel="noopener">GitHub 提交</a>，收录并认领后即可使用。</p>
+      <p class="note">只支持已经被 Indi 收录的 RSS 文章。博客还没收录的话，先去 <a href="https://github.com/timqian/chinese-independent-blogs" target="_blank" rel="noopener">GitHub 提交</a>，收录后即可使用。</p>
 
       <section class="claim-method">
         <h2>1. 在文章模板里加两行</h2>
@@ -1115,7 +1116,7 @@ export function followingPage({ site, stats, user, voted, posts, blogCount, page
     site, stats, user, path, nav: 'following', noindex: true,
     title: `我的关注 · ${SITE_NAME}`,
     description: '你关注的博主发表的文章。',
-    body: html`<h1 class="visually-hidden">我的关注</h1>${body}`,
+    body: html`<h1 class="visually-hidden">关注</h1>${body}`,
   });
 }
 
