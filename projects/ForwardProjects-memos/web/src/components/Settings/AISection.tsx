@@ -32,6 +32,7 @@ import { useTranslate } from "@/utils/i18n";
 import ManagedByConfigurationChip from "./ManagedByConfigurationChip";
 import SemanticSearchPlayground from "./SemanticSearchPlayground";
 import SettingGroup from "./SettingGroup";
+import { SettingList, SettingListItem } from "./SettingList";
 import SettingSection from "./SettingSection";
 import SettingTable from "./SettingTable";
 import TagSuggestionsPlayground from "./TagSuggestionsPlayground";
@@ -95,6 +96,19 @@ const canServe = (types: AIProviderTypeInfo[], provider: LocalAIProvider, kind: 
 
 const speaksAnthropic = (type: InstanceSetting_AIProviderType) =>
   type === InstanceSetting_AIProviderType.ANTHROPIC || type === InstanceSetting_AIProviderType.ANTHROPIC_COMPATIBLE;
+
+const usesFixedASR = (type?: InstanceSetting_AIProviderType) => type === InstanceSetting_AIProviderType.DEEPSEEK;
+
+const deepSeekAudio = {
+  accept: "audio/wav,audio/x-wav,audio/ogg,audio/webm,video/webm,.wav,.ogg,.opus,.webm",
+  hint: (
+    <>
+      DeepSeek ASR · ≤ 120 s · ≤ 8 MiB
+      <br />
+      Ogg Opus · PCM WAV (16-bit) · WebM Opus → WAV (16 kHz, 1 ch)
+    </>
+  ),
+};
 
 /** The path of a base URL as written, which is what the server reads: `URL` would resolve its dot segments. */
 const urlPath = (url: string) => /^[^:/?#]+:\/\/[^/?#]*([^?#]*)/.exec(url)?.[1].replace(/\/+$/, "") ?? "";
@@ -187,7 +201,13 @@ const AISection = () => {
   const queryClient = useQueryClient();
   const { aiSetting: originalSetting } = useInstance();
   const providers = useMemo(() => originalSetting.providers.map(toLocalProvider), [originalSetting.providers]);
-  const [transcription, setTranscription] = useState<LocalTranscription>(() => toLocalTranscription(originalSetting.transcription));
+  const savedTranscriptionProvider = providers.find((provider) => provider.id === originalSetting.transcription?.providerId);
+  const originalTranscription = useMemo(() => {
+    const saved = toLocalTranscription(originalSetting.transcription);
+    // The fixed ASR model is never an editable model ID for another provider.
+    return usesFixedASR(savedTranscriptionProvider?.type) ? { ...saved, model: "" } : saved;
+  }, [originalSetting.transcription, savedTranscriptionProvider?.type]);
+  const [transcription, setTranscription] = useState(originalTranscription);
   const [editingProvider, setEditingProvider] = useState<LocalAIProvider | undefined>();
   const [deleteTarget, setDeleteTarget] = useState<LocalAIProvider | undefined>();
   const [providerError, setProviderError] = useState<string>();
@@ -199,24 +219,20 @@ const AISection = () => {
   // changes — not on every originalSetting identity change. This prevents
   // provider-side saves (which keep transcription unchanged on the server) from
   // wiping an in-progress transcription draft.
-  const lastSyncedTranscription = useRef<LocalTranscription>(toLocalTranscription(originalSetting.transcription));
+  const lastSyncedTranscription = useRef(originalTranscription);
   useEffect(() => {
-    const next = toLocalTranscription(originalSetting.transcription);
-    if (!isEqual(lastSyncedTranscription.current, next)) {
-      setTranscription(next);
-      lastSyncedTranscription.current = next;
+    if (!isEqual(lastSyncedTranscription.current, originalTranscription)) {
+      setTranscription(originalTranscription);
+      lastSyncedTranscription.current = originalTranscription;
     }
-  }, [originalSetting.transcription]);
+  }, [originalTranscription]);
 
-  const originalTranscription = useMemo(() => toLocalTranscription(originalSetting.transcription), [originalSetting.transcription]);
-  const transcriptionHasChanges = !isEqual(transcription, originalTranscription);
-
-  const transcriptionProviderRef = useMemo(
-    () => providers.find((provider) => provider.id === transcription.providerId),
-    [providers, transcription.providerId],
-  );
-
-  const savedTranscriptionProvider = providers.find((provider) => provider.id === originalSetting.transcription?.providerId);
+  const transcriptionProviderRef = providers.find((provider) => provider.id === transcription.providerId);
+  // Keep hidden fields in the draft so switching back restores them. Only send DeepSeek's fixed settings on save.
+  const fixedASR = usesFixedASR(transcriptionProviderRef?.type);
+  const transcriptionHasChanges = fixedASR
+    ? transcription.providerId !== originalTranscription.providerId
+    : !isEqual(transcription, originalTranscription);
 
   // The AI setting is replaced whole. Each section saves its own change on top of what is stored for
   // the other two, so an unsaved draft elsewhere on the page is never committed along with it.
@@ -307,7 +323,7 @@ const AISection = () => {
 
   // Saving transcription needs a model; the field says so.
   const hasTranscriptionModel = () => {
-    if (!transcription.providerId || transcription.model.trim()) return true;
+    if (!transcription.providerId || fixedASR || transcription.model.trim()) return true;
     transcriptionErrors.set("model", t("setting.ai.model-required"));
     transcriptionModelRef.current?.focus();
     return false;
@@ -315,8 +331,9 @@ const AISection = () => {
 
   const handleSaveTranscription = async () => {
     if (!hasTranscriptionModel()) return;
+    const config = fixedASR ? { providerId: transcription.providerId, model: "asr", language: "", prompt: "" } : transcription;
     await persistAISetting("Update transcription", "transcription", {
-      transcription: transcription.providerId ? toTranscriptionConfig(transcription) : null,
+      transcription: transcription.providerId ? toTranscriptionConfig(config) : null,
     });
   };
 
@@ -475,11 +492,13 @@ const AISection = () => {
         open={tryingTranscription}
         onOpenChange={setTryingTranscription}
         source={`${savedTranscriptionProvider?.title ?? ""} · ${originalSetting.transcription?.model ?? ""}`}
+        audioFormats={usesFixedASR(savedTranscriptionProvider?.type) ? deepSeekAudio : undefined}
         unsaved={transcriptionHasChanges}
       />
 
       <AIProviderDialog
         provider={editingProvider}
+        usedForTranscription={editingProvider?.id === originalTranscription.providerId || editingProvider?.id === transcription.providerId}
         saving={savingSection === "providers"}
         error={providerError}
         onOpenChange={(open) => {
@@ -554,7 +573,7 @@ function ProviderStatus({ provider }: { provider: LocalAIProvider }) {
 function FormActions({ canTry, onTry, children }: { canTry: boolean; onTry: () => void; children: ReactNode }) {
   const t = useTranslate();
   return (
-    <div className="flex max-w-3xl flex-wrap items-center gap-3">
+    <div className="flex flex-wrap items-center gap-3">
       {/* A playground runs on the saved setting, so it is offered once there is one. */}
       {canTry && (
         <Button type="button" variant="neutral" icon={<PlayIcon />} onClick={onTry}>
@@ -595,15 +614,14 @@ function ProviderField({
   );
 
   return (
-    <Field.Root className="sm:col-span-2">
-      <Field.Label>{t("setting.ai.transcription-provider")}</Field.Label>
+    <SettingListItem label={t("setting.ai.transcription-provider")} description={noProviders ? t("setting.ai.no-providers") : undefined}>
       <Select.Root
         value={providerId || "__none__"}
         items={providerOptions}
         onValueChange={(value) => onChange(!value || value === "__none__" ? "" : value)}
         disabled={locked || noProviders}
       >
-        <Select.Trigger className="w-full">
+        <Select.Trigger className="w-full @sm:w-64 @xl:w-80">
           <Select.Value />
         </Select.Trigger>
         <Select.Popup>
@@ -629,8 +647,7 @@ function ProviderField({
           )}
         </Select.Popup>
       </Select.Root>
-      {noProviders && <Field.Description>{t("setting.ai.no-providers")}</Field.Description>}
-    </Field.Root>
+    </SettingListItem>
   );
 }
 
@@ -666,20 +683,26 @@ function ModelField({
   const example = items[0] ?? "";
 
   return (
-    <Field.Root className="sm:col-span-2" invalid={!!error}>
-      <Field.Label>{t("setting.ai.transcription-model")}</Field.Label>
+    <SettingListItem
+      label={t("setting.ai.transcription-model")}
+      description={example ? t("setting.ai.model-help", { example }) : undefined}
+      error={error}
+    >
       <Combobox.Root
         items={items}
         inputValue={value}
         // The text is the value. A combobox resets its text to the picked item when it closes;
         // here nothing is picked by design, so only typing, picking and clearing change it.
+        // "input-clear" is that reset when nothing was picked, not the person clearing the field:
+        // emptying the field by typing is "input-change", and the clear button is "clear-press".
         onInputValueChange={(next, details) => {
-          if (details.reason === "input-change" || details.reason === "item-press" || details.reason === "input-clear") onChange(next);
+          if (details.reason === "input-change" || details.reason === "item-press" || details.reason === "clear-press") onChange(next);
         }}
         disabled={disabled}
         readOnly={readOnly}
       >
         <Combobox.Input
+          className="w-full @sm:w-64 @xl:w-80"
           ref={inputRef}
           icon={null}
           placeholder={example}
@@ -700,9 +723,7 @@ function ModelField({
           </Combobox.List>
         </Combobox.Popup>
       </Combobox.Root>
-      {example && <Field.Description>{t("setting.ai.model-help", { example })}</Field.Description>}
-      {error && <Field.Error match>{error}</Field.Error>}
-    </Field.Root>
+    </SettingListItem>
   );
 }
 
@@ -771,7 +792,7 @@ function TextGenerationSettings({
           showSeparator
           actions={locked ? <ManagedByConfigurationChip resource={managed} /> : undefined}
         >
-          <div className="grid max-w-3xl grid-cols-1 gap-3 sm:grid-cols-2">
+          <SettingList>
             <ProviderField
               providers={providers}
               providerId={providerId}
@@ -799,7 +820,7 @@ function TextGenerationSettings({
                 }}
               />
             )}
-          </div>
+          </SettingList>
           <FormActions canTry={!!savedProvider} onTry={() => setTrying(true)}>
             <Button type="submit" variant="primary" loading={saving} disabled={!canSave}>
               {t("common.save")}
@@ -919,7 +940,7 @@ function AISearchSettings({
           showSeparator
           actions={locked ? <ManagedByConfigurationChip resource={managed} /> : undefined}
         >
-          <div className="grid max-w-3xl grid-cols-1 gap-3 sm:grid-cols-2">
+          <SettingList>
             <ProviderField
               providers={providers}
               providerId={providerId}
@@ -947,7 +968,7 @@ function AISearchSettings({
                 }}
               />
             )}
-          </div>
+          </SettingList>
           {providerId && (
             <p className="max-w-3xl mu-caption text-mu-text-secondary">
               {reindexes ? `${t("setting.ai.search-privacy")} ${t("setting.ai.search-reindex-note")}` : t("setting.ai.search-privacy")}
@@ -1014,7 +1035,7 @@ const TranscriptionForm = ({
   };
 
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-3xl">
+    <SettingList>
       <ProviderField
         providers={providers}
         providerId={transcription.providerId}
@@ -1024,8 +1045,8 @@ const TranscriptionForm = ({
         onChange={(providerId) => update({ providerId })}
       />
 
-      {/* The options belong to a provider, so they appear with one instead of sitting disabled. */}
-      {transcription.providerId && (
+      {usesFixedASR(referencedProvider?.type) && <p className="mu-caption text-mu-text-secondary">{deepSeekAudio.hint}</p>}
+      {transcription.providerId && !usesFixedASR(referencedProvider?.type) && (
         <>
           <ModelField
             provider={referencedProvider}
@@ -1038,9 +1059,9 @@ const TranscriptionForm = ({
             onChange={(model) => update({ model })}
           />
 
-          <Field.Root>
-            <Field.Label>{t("setting.ai.transcription-language")}</Field.Label>
+          <SettingListItem label={t("setting.ai.transcription-language")} description={t("setting.ai.transcription-language-help")}>
             <Input
+              className="w-full @sm:w-64 @xl:w-80"
               value={transcription.language}
               onChange={(e) => update({ language: e.target.value })}
               placeholder={t("setting.ai.transcription-language-placeholder")}
@@ -1051,11 +1072,13 @@ const TranscriptionForm = ({
               autoCapitalize="off"
               autoComplete="off"
             />
-            <Field.Description>{t("setting.ai.transcription-language-help")}</Field.Description>
-          </Field.Root>
+          </SettingListItem>
 
-          <Field.Root className="sm:col-span-2">
-            <Field.Label>{t("setting.ai.transcription-prompt")}</Field.Label>
+          <SettingListItem
+            label={t("setting.ai.transcription-prompt")}
+            description={t("setting.ai.transcription-prompt-help")}
+            orientation="vertical"
+          >
             <Textarea
               value={transcription.prompt}
               onChange={(e) => update({ prompt: e.target.value })}
@@ -1065,16 +1088,16 @@ const TranscriptionForm = ({
               readOnly={saving}
               maxLength={4096}
             />
-            <Field.Description>{t("setting.ai.transcription-prompt-help")}</Field.Description>
-          </Field.Root>
+          </SettingListItem>
         </>
       )}
-    </div>
+    </SettingList>
   );
 };
 
 interface AIProviderDialogProps {
   provider?: LocalAIProvider;
+  usedForTranscription: boolean;
   saving: boolean;
   /** Why the last save was refused, such as a rejected key. */
   error?: string;
@@ -1084,7 +1107,7 @@ interface AIProviderDialogProps {
   onSave: (provider: LocalAIProvider) => void;
 }
 
-const AIProviderDialog = ({ provider, saving, error, onOpenChange, onChange, onSave }: AIProviderDialogProps) => {
+const AIProviderDialog = ({ provider, usedForTranscription, saving, error, onOpenChange, onChange, onSave }: AIProviderDialogProps) => {
   const t = useTranslate();
   const providerTypeLabel = useProviderTypeLabel();
   const providerTypes = useAIProviderTypes();
@@ -1272,13 +1295,17 @@ const AIProviderDialog = ({ provider, saving, error, onOpenChange, onChange, onS
                 <Select.Popup>
                   {providerTypes.map((info, index) => {
                     const previous = providerTypes[index - 1];
+                    // Only the transcription form can switch between a configurable model and DeepSeek's fixed ASR.
+                    const changesASR = usesFixedASR(provider?.type) !== usesFixedASR(info.type);
                     // Cloud services, then servers the administrator runs, then compatible APIs.
                     // A compatible type is the one with no default endpoint.
                     const startsGroup = previous && (previous.local !== info.local || !previous.defaultEndpoint !== !info.defaultEndpoint);
                     return (
                       <Fragment key={info.type}>
                         {startsGroup && <Select.Separator />}
-                        <Select.Item value={String(info.type)}>{providerTypeLabel(info.type)}</Select.Item>
+                        <Select.Item value={String(info.type)} disabled={usedForTranscription && changesASR}>
+                          {providerTypeLabel(info.type)}
+                        </Select.Item>
                       </Fragment>
                     );
                   })}

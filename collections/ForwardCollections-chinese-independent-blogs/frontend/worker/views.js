@@ -4,13 +4,17 @@
 import { html, raw } from 'hono/html';
 import { CATEGORIES } from './categories.js';
 
-export const SITE_NAME = 'Indi';
+export const SITE_NAME = 'indi';
 // What Indi is, for titles and descriptions that need the Chinese keywords
 export const SITE_TAGLINE = '中文独立博客';
+// Name under the icon when the site is added to the home screen
+const APP_NAME = 'indi.blog';
+// Bump this when favicon/app icons change: iOS and browsers cache them by URL.
+const ICON_VERSION = '20261210';
 // Bump this when style.css changes: the file itself is cached for 10 minutes,
 // and an old stylesheet with new markup can break the comment/discussion layout.
-const CSS_VERSION = '20261206-3';
-const JS_VERSION = '20261206-2';
+const CSS_VERSION = '20261214-6';
+const JS_VERSION = '20261214-3';
 const TZ = 'Asia/Shanghai';
 const DAY = 86400;
 
@@ -189,7 +193,12 @@ ${noindex ? html`<meta name="robots" content="noindex, follow">` : ''}
 <meta name="twitter:card" content="summary">
 <meta name="theme-color" content="#f6f7f9" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#12151b" media="(prefers-color-scheme: dark)">
-<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<meta name="application-name" content="${APP_NAME}">
+<meta name="apple-mobile-web-app-title" content="${APP_NAME}">
+<link rel="icon" href="/favicon.svg?v=${ICON_VERSION}" type="image/svg+xml">
+<link rel="icon" href="/favicon-32.png?v=${ICON_VERSION}" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png?v=${ICON_VERSION}" sizes="180x180">
+<link rel="manifest" href="/site.webmanifest?v=${ICON_VERSION}">
 <link rel="stylesheet" href="/style.css?v=${CSS_VERSION}">
 <script src="/app.js" defer></script>
 <!-- Analytics are inert here; app.js turns them into real scripts after the
@@ -404,7 +413,7 @@ function blogRow(b, now, following, next, { showFailure = false } = {}) {
   const failingFor = !b.failingSince ? '' : now - b.failingSince < DAY
     ? `${Math.max(1, Math.floor((now - b.failingSince) / 3600))} 小时`
     : `${Math.floor((now - b.failingSince) / DAY)} 天`;
-  return html`<li class="blog" data-search="${search}" data-cats="${b.categories.join(' ')}">${avatar(b)}
+  return html`<li class="blog blog-row" data-search="${search}" data-cats="${b.categories.join(' ')}" data-followers="${b.followers ?? 0}" data-last="${b.last ?? 0}" data-num="${b.num}">${avatar(b)}
     <div class="blog-main"><a class="blog-name" href="/b/${b.num}">${b.name}</a>
       <div class="blog-sub">${host(b.url)}${showFailure && b.failingSince
       ? ` · ${errorReason(b.error)} · 已失败 ${failingFor}`
@@ -413,12 +422,13 @@ function blogRow(b, now, following, next, { showFailure = false } = {}) {
     ${followButton(b, following, next)}</li>`;
 }
 
-export function directoryPage({ site, stats, user, following, blogs, view, now }) {
+export function directoryPage({ site, stats, user, following, blogs, view, sort = 'recent', now }) {
   const [label, path] = DIRECTORY_VIEWS[view];
+  const sortHref = (id) => (id === 'recent' ? path : `${path}?sort=${id}`);
   return layout({
     site, stats, user, path,
     title: view === 'all' ? `博客列表 · ${SITE_NAME}` : `博客列表：${label} · ${SITE_NAME}`,
-    description: `${blogs.length} 个中文独立博客，按最近更新排序，附每月发文数量。`,
+    description: `${blogs.length} 个中文独立博客，${sort === 'followers' ? '按关注数排序' : '按最近更新排序'}，附每月发文数量。`,
     nav: null,
     noindex: view === 'dead',
     jsonLd: [breadcrumbs(site, [[SITE_NAME, '/'], ['博客列表', '/blogs']])],
@@ -434,8 +444,14 @@ export function directoryPage({ site, stats, user, following, blogs, view, now }
         <button data-cat="" aria-pressed="true">全部</button>
         ${CATEGORIES.map(([id, name]) => html`<button data-cat="${id}" aria-pressed="false">${name}</button>`)}
       </div>
-      <div class="result-count" id="result-count">共 ${blogs.length} 个博客</div>
       ${view === 'dead' ? html`<p class="list-note">以下博客的 RSS 目前抓取失败，最近失败的在前。连续失败 7 天（RSS 不存在、域名失效等明确错误为 1 天）标记为疑似失效，90 天为已失效。如果你知道正确的 RSS 地址，欢迎<a href="https://github.com/timqian/chinese-independent-blogs/edit/master/blogs-original.csv" target="_blank" rel="noopener">在 GitHub 上修改</a>，合并后一小时内会重新抓取。</p>` : ''}
+      <div class="blog-head"${view === 'dead' ? '' : raw(' id="dir-sort"')}>
+        <span class="blog-head-count" id="result-count">共 ${blogs.length} 个博客</span>
+        ${view === 'dead'
+          ? html`<span class="blog-head-sort">最近更新</span><span class="blog-head-sort">关注数</span>`
+          : html`<a class="blog-head-sort" href="${sortHref('recent')}" data-sort="recent"${current(sort === 'recent')}>最近更新</a><a class="blog-head-sort" href="${sortHref('followers')}" data-sort="followers"${current(sort === 'followers')}>关注数</a>`}
+        <span class="blog-head-end" aria-hidden="true"></span>
+      </div>
       <ul class="blogs" id="bloglist">${blogs.map((b) => blogRow(b, now, following, path, { showFailure: view === 'dead' }))}</ul>`,
   });
 }
@@ -450,17 +466,21 @@ export function blogPage({ site, stats, user, voted, following, blocked, blog, o
   const total = blog.monthly ? blog.monthly.reduce((a, b) => a + b, 0) : 0;
   const months = Array.from({ length: 12 }, (_, i) => fMonth.format((now - (11 - i) * 30.44 * DAY) * 1000));
   const failingDays = blog.failingSince ? Math.floor((now - blog.failingSince) / DAY) : 0;
-  const status = blog.gone
-    ? html`<span class="badge">已失效：RSS 已经 ${failingDays} 天无法访问，每 90 天重新检查一次</span>`
-    : blog.dead
-      ? html`<span class="badge">疑似失效：RSS 已经 ${failingDays} 天无法访问</span>`
-      : !blog.feed
-        ? html`<span class="badge">没有提供 RSS</span>`
-        : html`最近更新 <b>${ago(blog.last, now)}</b>`;
+  const removed = Boolean(blog.removed);
+  const status = removed
+    ? html`<span class="badge">已从目录移除，不再更新</span>`
+    : blog.gone
+      ? html`<span class="badge">已失效：RSS 已经 ${failingDays} 天无法访问，每 90 天重新检查一次</span>`
+      : blog.dead
+        ? html`<span class="badge">疑似失效：RSS 已经 ${failingDays} 天无法访问</span>`
+        : !blog.feed
+          ? html`<span class="badge">没有提供 RSS</span>`
+          : html`最近更新 <b>${ago(blog.last, now)}</b>`;
   return layout({
     site, stats, user, description, path,
     title: `${blog.name}${page > 1 ? ` · 第 ${page} 页` : ''} · ${SITE_NAME}`,
     nav: 'blogs',
+    noindex: removed,
     jsonLd: [
       {
         '@context': 'https://schema.org',
@@ -475,22 +495,23 @@ export function blogPage({ site, stats, user, voted, following, blocked, blog, o
     ],
     body: html`
       <article class="blog-page">
+        ${removed ? html`<p class="removed-note" role="status">这个博客已从目录移除，不再抓取更新。以下是移除前的存档内容。</p>` : ''}
         <header class="bp-head"><a class="bp-avatar" href="${safeHref(blog.url)}" target="_blank" rel="noopener" title="${host(blog.url)} ↗" aria-hidden="true" tabindex="-1">${avatar(blog, 'lg')}</a>
           <div class="bp-title">
             <h1><a class="bp-name-link" href="${safeHref(blog.url)}" target="_blank" rel="noopener" title="${host(blog.url)} ↗">${blog.name}</a>${blog.feed
               ? html`<a class="bp-rss" href="${safeHref(blog.feed)}" target="_blank" rel="noopener nofollow" title="RSS" aria-label="RSS"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 11a9 9 0 0 1 9 9"/><path d="M4 4a16 16 0 0 1 16 16"/><circle cx="5" cy="19" r="1.5" fill="currentColor" stroke="none"/></svg></a>`
               : ''}</h1>
-            ${owner
+            ${removed ? '' : owner
               ? html`<span class="bp-byline">by <a href="${user?.id === owner.id ? `/b/${blog.num}/claim` : `/u/${owner.username}`}" title="${user?.id === owner.id ? '管理这个博客的认领' : `查看 @${owner.username} 的主页`}">@${owner.username}</a></span>`
               : html`<a class="claim-link" href="/b/${blog.num}/claim">认领这个博客</a>`}
           </div>
-          <div class="bp-actions">
+          ${removed ? '' : html`<div class="bp-actions">
             ${followButton(blog, following, path, { showZero: true })}
             ${user ? html`<form class="inline-form" method="post" action="/block">
               <input type="hidden" name="num" value="${blog.num}"><input type="hidden" name="next" value="${path}">
               <button type="submit" class="follow block-toggle" aria-pressed="${blocked ? 'true' : 'false'}">${blocked ? '取消屏蔽' : '屏蔽'}</button>
             </form>` : ''}
-          </div>
+          </div>`}
         </header>
         ${claimed ? html`<p class="claim-message" role="status">认领成功。你在本博客文章下的评论会显示「博主」标识。</p>` : ''}
         ${unclaimed ? html`<p class="claim-message" role="status">已取消认领。</p>` : ''}
@@ -501,7 +522,7 @@ export function blogPage({ site, stats, user, voted, following, blocked, blog, o
         </div>
         <div class="bp-posts-heading">
           <h2 class="section-title">文章</h2>
-          ${user && blog.feed ? html`<form method="post" action="/b/${blog.num}/refresh?page=${page}" class="inline-form"><button type="submit" class="btn refresh-button" title="立即重新抓取 RSS">刷新 RSS</button></form>` : ''}
+          ${user && blog.feed && !removed ? html`<form method="post" action="/b/${blog.num}/refresh?page=${page}" class="inline-form"><button type="submit" class="btn refresh-button" title="立即重新抓取 RSS">刷新 RSS</button></form>` : ''}
         </div>
         ${refreshResult === 'done' ? html`<p class="refresh-message" role="status">RSS 已刷新，文章列表已更新。</p>` : ''}
         ${refreshResult === 'failed' ? html`<p class="refresh-message" role="status">RSS 刷新失败，请稍后再试。</p>` : ''}
@@ -709,7 +730,7 @@ export function postPage({ site, stats, user, post, blog, morePosts, comments, v
     nav: focused ? 'discussions' : 'latest',
     // Index a post page only once it has discussion of its own; until then it
     // is just a title and summary, and the original article should rank instead.
-    noindex: post.comment_count === 0 || Boolean(focused),
+    noindex: blog.removed || post.comment_count === 0 || Boolean(focused),
     jsonLd: [
       {
         '@context': 'https://schema.org',
@@ -735,6 +756,7 @@ export function postPage({ site, stats, user, post, blog, morePosts, comments, v
     body: focused ? html`
       ${discussionThread({ post, comments, rootId: focused.id, now, ownerId: blog.ownerId, user, voted: commentVoted, next: postPath })}` : html`
       <article class="post-page">
+        ${blog.removed ? html`<p class="removed-note" role="status">这个博客已从目录移除，不再更新；这篇文章是移除前的存档。</p>` : ''}
         <div class="pp-title">
           ${postVote(post, voted, path)}
           <h1><a href="${safeHref(post.url)}" target="_blank" rel="noopener">${post.title || '(无标题)'}</a></h1>

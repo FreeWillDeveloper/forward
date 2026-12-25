@@ -33,7 +33,7 @@ func (d *DB) CreateMemo(ctx context.Context, create *store.Memo) (*store.Memo, e
 }
 
 func insertPostgresMemo(ctx context.Context, tx *sql.Tx, create *store.Memo) error {
-	fields := []string{"uid", "creator_id", "content", "visibility", "payload", "space_id"}
+	fields := []string{"uid", "creator_id", "content", "visibility", "payload", "space_id", "row_status", "pinned"}
 	payload := "{}"
 	if create.Payload != nil {
 		payloadBytes, err := protojson.Marshal(create.Payload)
@@ -42,7 +42,7 @@ func insertPostgresMemo(ctx context.Context, tx *sql.Tx, create *store.Memo) err
 		}
 		payload = string(payloadBytes)
 	}
-	args := []any{create.UID, create.CreatorID, create.Content, create.Visibility, payload, create.SpaceID}
+	args := []any{create.UID, create.CreatorID, create.Content, create.Visibility, payload, create.SpaceID, create.RowStatus, create.Pinned}
 
 	// Add custom timestamps if provided
 	if create.CreatedTs != 0 {
@@ -139,6 +139,9 @@ func memoWhere(ctx context.Context, find *store.FindMemo) ([]string, []any, erro
 	if v := find.UID; v != nil {
 		where, args = append(where, "memo.uid = "+placeholder(len(args)+1)), append(args, *v)
 	}
+	if v := find.AfterID; v != nil {
+		where, args = append(where, "memo.id > "+placeholder(len(args)+1)), append(args, *v)
+	}
 	if len(find.UIDList) > 0 {
 		holders := make([]string, 0, len(find.UIDList))
 		for _, uid := range find.UIDList {
@@ -204,6 +207,9 @@ func (d *DB) ListMemos(ctx context.Context, find *store.FindMemo) ([]*store.Memo
 	}
 	// Add id as final tie-breaker
 	orderBy = append(orderBy, "id DESC")
+	if find.OrderByID {
+		orderBy = []string{"id ASC"}
+	}
 	fields := []string{
 		`memo.id AS id`,
 		`memo.uid AS uid`,
@@ -377,6 +383,10 @@ func (d *DB) DeleteMemo(ctx context.Context, delete *store.DeleteMemo) error {
 	return nil
 }
 
+func memoDerivedPayloadAssignment(offset int) string {
+	return "payload = jsonb_set(jsonb_set(COALESCE(payload, '{}'::jsonb), '{tags}', " + placeholder(offset+1) + "::jsonb), '{property}', " + placeholder(offset+2) + "::jsonb)"
+}
+
 // RefreshMemoDerivedPayload sets the payload's tags and property while the
 // content is unchanged; jsonb_set keeps every other payload key.
 func (d *DB) RefreshMemoDerivedPayload(ctx context.Context, refresh *store.RefreshMemoDerivedPayload) error {
@@ -385,7 +395,7 @@ func (d *DB) RefreshMemoDerivedPayload(ctx context.Context, refresh *store.Refre
 		return err
 	}
 	if _, err := d.db.ExecContext(ctx,
-		"UPDATE memo SET payload = jsonb_set(jsonb_set(COALESCE(payload, '{}'::jsonb), '{tags}', "+placeholder(1)+"::jsonb), '{property}', "+placeholder(2)+"::jsonb) WHERE id = "+placeholder(3)+" AND content = "+placeholder(4),
+		"UPDATE memo SET "+memoDerivedPayloadAssignment(0)+" WHERE id = "+placeholder(3)+" AND content = "+placeholder(4),
 		tags, property, refresh.ID, refresh.Content,
 	); err != nil {
 		return errors.Wrap(err, "failed to refresh memo payload")

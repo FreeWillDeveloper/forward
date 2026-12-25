@@ -1,24 +1,19 @@
 
 <h1 align="center">低价机场推荐</h1>
 
-<p align="center">
-  <a href="https://proxy.20261917.xyz/dijiajichang/"><img src="https://img.shields.io/badge/%F0%9F%8C%90_%E5%9C%A8%E7%BA%BF%E7%BD%91%E9%A1%B5%E7%89%88-%E8%8A%82%E7%82%B9%E5%AE%9E%E6%97%B6%E7%8A%B6%E6%80%81-f48120" alt="在线网页版"></a>
-  <a href="https://proxy.20261917.xyz/probe/"><img src="https://img.shields.io/badge/%F0%9F%93%8A_%E8%8A%82%E7%82%B9%E7%8A%B6%E6%80%81-%E6%AF%8F10%E5%88%86%E9%92%9F%E8%87%AA%E5%8A%A8%E6%8E%A2%E6%B5%8B-1a7f37" alt="节点状态"></a>
-  <a href="https://proxy.20261917.xyz/guide/"><img src="https://img.shields.io/badge/%F0%9F%93%96_%E5%8E%9F%E5%88%9B%E6%95%99%E7%A8%8B-%E5%AE%A2%E6%88%B7%E7%AB%AF%E4%B8%8E%E5%8D%8F%E8%AE%AE%E7%A7%91%E6%99%AE-0969da" alt="原创教程"></a>
-</p>
 
-🚀推荐月10以下的优质低价机场
+🚀 月均 10 元以下的高性价比机场整理
 
 
 
-本文主要推荐几款价格低廉的机场,性价比超高,月均都不足10元. 温馨提醒：请多备用几个机场，以防止失联。**任何机场都有跑路的风险，推荐购买月付**，以降低风险（本消息不针对任何机场）。本人的电报频道:[低价机场推荐](https://t.me/dijiajichangtuijian)
+这里整理了几款价格低廉的机场,性价比都很高,月均不足 10 元. 温馨提醒：请多备用几个机场，以防止失联。**任何机场都有跑路的风险，推荐购买月付**，以降低风险（本消息不针对任何机场）。本人的电报频道:[低价机场推荐](https://t.me/dijiajichangtuijian)
 
-如果对于节点稳定性或性能上有更高的需求，请参考我的另一篇文档[性价比机场推荐](https://github.com/KaWaIDeSuNe/xingjiabijichang)
+如果对于节点稳定性或性能上有更高的需求，请参考我的另一篇文档[性价比机场推荐](https://github.com/yume3210/xingjiabijichang)
 
-🌐 [在线网页版(阅读体验更佳)](https://proxy.20261917.xyz/dijiajichang/) · 📊 [节点状态实时监控(每 10 分钟自动探测)](https://proxy.20261917.xyz/probe/) · 📖 [客户端下载与原创教程](https://proxy.20261917.xyz/guide/)
+🌐 [在线网页版](https://proxy.20261917.xyz/dijiajichang/) · 📊 [节点状态实时监控(每 10 分钟自动探测)](https://proxy.20261917.xyz/probe/) · 📖 [客户端下载与原创教程](https://proxy.20261917.xyz/guide/)
 
 
-如果本项目对您有所帮助，欢迎 [Star](https://github.com/KaWaIDeSuNe/dijiajichang)，您的支持是我更新的动力！
+如果本项目对您有所帮助，欢迎 [Star](https://github.com/yume3210/dijiajichang)，您的支持是我更新的动力！
 
 
 ![](https://komarev.com/ghpvc/?username=dijiajichang)
@@ -27,7 +22,30 @@
 ## 机场限时优惠
 
 
-暂无
+#### 牛逼机场
+
+双旦限时优惠 | HOLIDAY SALE
+
+优惠码：**6b666**
+
+全场 9 折 · 10% OFF
+
+活动时间：12.24 00:00 — 01.04 00:00
+
+#### 吹雪云
+
+圣诞元旦 · 双旦狂欢
+
+辞旧迎新，双旦限时优惠来袭！
+
+优惠券：**元旦**
+
+活动内容：所有套餐七五折
+
+活动时间：
+2026/12/24 00:00 ~ 2027/01/03 23:59
+
+祝大家圣诞快乐，元旦快乐！
 
 
 ---
@@ -165,22 +183,7 @@
 
 ---
 
-## 六、一分机场(2/月100G)
-
-官网地址:[点击进入](https://xn--4gqx1hgtfdmt.com/#/register?code=UqrLKhbN)
-
-主观评价:直连机场，价格还可以，节点较多，稳定性、解锁速度一般。
-
-套餐价格:
-![image](https://github.com/user-attachments/assets/ae612953-dd40-42d1-af86-725f483fa14a)
-
-
-[一分机场测速、解锁、线路分析详情](https://proxy.20261917.xyz/xingjiabijichang/%E6%B5%8B%E8%AF%84/%E4%B8%80%E5%88%86%E6%9C%BA%E5%9C%BA.html) · [📊 节点状态](https://proxy.20261917.xyz/probe/#一分机场)
-
----
-
-
-## 七、良心云(2/100G)
+## 六、良心云(2/100G)
 
 官网地址:[点击进入](https://xn--9kqz23b19z.com/#/register?code=GZScPc3e)
 
@@ -199,7 +202,7 @@
 
 **1) 需要普通月付套餐**(每月50G-200G流量):
 
-- **2块/月以下**:NanoCloud(2元/100G)、一分机场(2元/100G)、良心云(2元/100G)
+- **2块/月以下**:NanoCloud(2元/100G)、良心云(2元/100G)
 - **2-5块/月**:吹雪云(4元/512G)、牛逼机场(24.9年付/200G/月)
 - **5-10块/月**:动力港(8元/100G)、淘气兔(7.8/100G/月)
 
@@ -215,7 +218,7 @@
 
 **3. 机场线路:**
 
-- **直连机场:** NanoCloud、一分机场、良心云
+- **直连机场:** NanoCloud、良心云
 - **中转机场:** 淘气兔、动力港
 - **直连+中转机场:** 牛逼机场
 
@@ -230,18 +233,15 @@
 
 ## 机场测试工具
 
-[NekoSpeed](https://github.com/KaWaIDeSuNe/NekoSpeed)，基于Go语言开发开源测试工具已上线，目前还在持续优化中，欢迎大家提出宝贵的建议，后续测试详情图计划由本项目生成。 
+[NekoSpeed](https://github.com/yume3210/NekoSpeed)，基于Go语言开发开源测试工具已上线，目前还在持续优化中，欢迎大家提出宝贵的建议，后续测试详情图计划由本项目生成。 
 
-## Coding Plan推荐 
+---
+## VPS选购与搭建指南
 
-codex套餐或deepseek api
+机场适合绝大多数人，但总有一些需求是机场共享节点满足不了的：ChatGPT降智、Claude风控、TikTok/AI 账号需要固定干净的原生IP。这时就该考虑租一台自己的VPS自建节点。
+
+[网络代理VPS选购指南与搭建](https://proxy.20261917.xyz/guide/vps-proxy-guide.html)
 
 ---
 
 如果您有任何需求、问题或建议，欢迎提出。
-   
-## Star 历史
-
-![Star History Chart](https://star-history.dera.page/svg?repos=KaWaIDeSuNe/dijiajichang&type=Date)
-
-

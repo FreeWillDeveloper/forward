@@ -7,7 +7,7 @@ import { originCheck, registerAuthRoutes, requireUser, sessionMiddleware } from 
 import { registerClaimRoutes } from './claims.js';
 import { buildSnapshot, crawlFavicons, crawlFeeds, repoStars, syncBlogs } from './crawl.js';
 import { announceNewBlogs, announceWeeklyTop, describeChat, telegramEnabled } from './telegram.js';
-import { hotPosts, registerDiscussRoutes, votedIds } from './discuss.js';
+import { HOT_MAX_PAGES, HOT_PAGE_SIZE, hotPosts, registerDiscussRoutes, votedIds } from './discuss.js';
 import { registerEmbedRoutes } from './embed.js';
 import { urlKey } from './url.js';
 import { blockedBlogsPage, blogFollowersPage, blogPage, categoryName, directoryPage, discussionsPage, errorPage, followingBlogsPage, followingOpml, followingPage, hotPage, notificationsPage, postPage, sitemap, timelinePage, userBlogsPage, userFollowingPage, userPage, userUpvotedPage } from './views.js';
@@ -19,12 +19,25 @@ const FEEDS_PER_RUN = 2000;
 const CRON_BUDGET_MS = 12 * 60_000;
 const WEEKLY_CRON = '0 1 * * 1';
 const TIMELINE_PAGE_SIZE = 60;
-const HOT_PAGE_SIZE = 30;
 const FOLLOWING_PAGE_SIZE = 30;
-const HOT_MAX_PAGES = 10;
 const BLOG_PAGE_SIZE = 30;
 
 const app = new Hono();
+
+// Canonical origin: www and plain HTTP redirect to https://indi.blog. Local
+// development and preview URLs keep their own origin.
+const CANONICAL_HOST = 'indi.blog';
+app.use('*', async (c, next) => {
+  const url = new URL(c.req.url);
+  if (url.hostname === `www.${CANONICAL_HOST}` || (url.hostname === CANONICAL_HOST && url.protocol === 'http:')) {
+    url.protocol = 'https:';
+    url.hostname = CANONICAL_HOST;
+    url.port = '';
+    // 301 for navigations; 308 keeps the method and body for API POSTs
+    return c.redirect(url.toString(), c.req.method === 'GET' || c.req.method === 'HEAD' ? 301 : 308);
+  }
+  await next();
+});
 
 // ---------- helpers ----------
 
@@ -41,6 +54,27 @@ const fromSnapshot = (b) => ({
   id: b.id, num: b.num, name: b.n, url: b.u, feed: b.f, tags: b.tags, categories: b.c,
   dead: b.dead, gone: b.gone, failingSince: b.fs, error: b.err, last: b.last, monthly: b.m, icon: b.i,
 });
+
+// Blogs dropped from the CSV are no longer in the snapshot, but their page and
+// posts stay readable as an archive so readers can see what was removed.
+async function archivedBlog(db, row, now) {
+  const MONTH = Math.round(30.44 * 86400);
+  const { results: months } = await db.prepare(`
+    SELECT CAST((?1 - published_at) / ?2 AS INTEGER) AS m, COUNT(*) AS n
+    FROM posts WHERE blog_id = ?3 AND published_at > ?1 - 12 * ?2 AND published_at <= ?1
+    GROUP BY m`).bind(now, MONTH, row.id).all();
+  const monthly = new Array(12).fill(0);
+  for (const r of months) monthly[11 - r.m] = r.n;
+  return {
+    id: row.id, num: row.num, name: row.name, url: row.url, feed: row.feed ?? '',
+    tags: JSON.parse(row.tags), categories: JSON.parse(row.categories),
+    removed: Boolean(row.removed), dead: Boolean(row.dead_since),
+    gone: Boolean(row.failing_since && now - row.failing_since >= 90 * 86400),
+    failingSince: row.failing_since, last: row.last_post_at,
+    monthly: row.last_post_at ? monthly : null,
+    icon: row.icon_key ? `/icons/${row.icon_key}` : undefined,
+  };
+}
 
 // Rows from a posts ⨝ blogs query into the shape the views use
 const toPost = (r) => ({
@@ -261,9 +295,14 @@ async function directory(c, view) {
   if (view === 'active') blogs = blogs.filter((b) => !b.dead && b.last && now - b.last < 365 * 86400);
   // Every blog whose feed is currently failing, most recent failures first, so it's easy to spot and fix
   if (view === 'dead') blogs = blogs.filter((b) => b.failingSince).sort((a, b) => b.failingSince - a.failingSince);
-  if (view !== 'dead') blogs.sort((a, b) => (b.last ?? 0) - (a.last ?? 0));
+  if (view !== 'dead') blogs.sort((a, b) => (b.last ?? 0) - (a.last ?? 0) || a.num - b.num);
   const [counts, following] = await Promise.all([followerCounts(c.env.DB), followingNums(c)]);
-  return c.html(directoryPage({ ...base(c, stats), blogs: withFollowers(blogs, counts), view, following }));
+  const sort = view !== 'dead' && c.req.query('sort') === 'followers' ? 'followers' : 'recent';
+  const withCounts = withFollowers(blogs, counts);
+  if (sort === 'followers') {
+    withCounts.sort((a, b) => b.followers - a.followers || (b.last ?? 0) - (a.last ?? 0) || a.num - b.num);
+  }
+  return c.html(directoryPage({ ...base(c, stats), blogs: withCounts, view, sort, following }));
 }
 app.get('/blogs', (c) => directory(c, 'all'));
 app.get('/blogs/active', (c) => directory(c, 'active'));
@@ -277,12 +316,15 @@ async function blog(c) {
   if (!page) return notFound(c, stats);
   if (c.req.param('n') === '1') return c.redirect(`/b/${num}`, 301);
   const entry = snapshot?.blogs.find((b) => b.num === num);
-  if (!entry) {
-    // Not in the snapshot: either removed from the list (410) or never existed
-    const row = await c.env.DB.prepare('SELECT removed FROM blogs WHERE num = ?').bind(num).first();
-    return notFound(c, stats, row?.removed ? 410 : 404);
+  let b;
+  if (entry) {
+    b = fromSnapshot(entry);
+  } else {
+    // Removed from the CSV: keep the page readable as an archive, but stop tracking it.
+    const row = await c.env.DB.prepare('SELECT * FROM blogs WHERE num = ?').bind(num).first();
+    if (!row) return notFound(c, stats);
+    b = await archivedBlog(c.env.DB, row, nowSec());
   }
-  const b = fromSnapshot(entry);
   const [followerRow, owner] = await Promise.all([
     c.env.DB.prepare('SELECT COUNT(*) AS n FROM follows WHERE blog_id = ?').bind(b.id).first(),
     c.env.DB.prepare(`
@@ -343,7 +385,6 @@ async function postRoute(c) {
     FROM posts p JOIN blogs b ON b.id = p.blog_id WHERE p.id = ?`)
     .bind(parseInt(c.req.param('id'), 10)).first();
   if (!row) return notFound(c, stats);
-  if (row.removed) return notFound(c, stats, 410);
   const [{ results: morePosts }, { results: comments }, { results: [ownerRow] }] = await db.batch([
     db.prepare(`
       SELECT id, title, published_at FROM posts WHERE blog_id = ? AND id != ?
@@ -362,7 +403,7 @@ async function postRoute(c) {
   return c.html(postPage({
     ...base(c, stats), morePosts, comments,
     post: row,
-    blog: { id: row.blog_id, num: row.num, name: row.name, url: row.blog_url, icon: row.icon_key ? `/icons/${row.icon_key}` : undefined, ownerId: ownerRow?.user_id ?? null },
+    blog: { id: row.blog_id, num: row.num, name: row.name, url: row.blog_url, icon: row.icon_key ? `/icons/${row.icon_key}` : undefined, ownerId: ownerRow?.user_id ?? null, removed: Boolean(row.removed) },
     voted: await votedIds(db, 'votes', 'post_id', userId, [row.id]),
     commentVoted: await votedIds(db, 'comment_votes', 'comment_id', userId, comments.map((cm) => cm.id)),
     error: c.req.query('error')?.slice(0, 100),
@@ -700,6 +741,30 @@ app.post('/api/admin/crawl', async (c) => {
   })();
   c.executionCtx.waitUntil(job);
   return new Response(readable, { headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } });
+});
+
+// Drop the edge copies of a removed blog's pages, so visitors see the archive
+// notice instead of the pre-removal page cached at their local data center.
+app.post('/api/admin/purge-removed-blog', async (c) => {
+  if (!c.env.ADMIN_TOKEN || c.req.header('Authorization') !== `Bearer ${c.env.ADMIN_TOKEN}`) {
+    return c.json({ error: 'Not found' }, 404);
+  }
+  const num = parseInt(c.req.query('num') ?? '', 10);
+  const db = c.env.DB;
+  const blog = await db.prepare('SELECT id FROM blogs WHERE num = ? AND removed = 1').bind(num).first();
+  if (!blog) return c.json({ error: 'Not found' }, 404);
+  const { results: posts } = await db.prepare('SELECT id FROM posts WHERE blog_id = ?').bind(blog.id).all();
+  const site = siteUrl(c);
+  // Shared listings count and link blogs, so their cached copies go too.
+  const paths = ['/', '/blogs', '/blogs?sort=followers', '/blogs/active', '/blogs/active?sort=followers', '/blogs/dead', '/latest', `/b/${num}`];
+  for (let p = 2; p <= Math.ceil(posts.length / BLOG_PAGE_SIZE); p++) paths.push(`/b/${num}/page/${p}`);
+  for (const p of posts) paths.push(`/p/${p.id}`);
+  let purged = 0;
+  for (let i = 0; i < paths.length; i += 50) {
+    const deleted = await Promise.all(paths.slice(i, i + 50).map((path) => caches.default.delete(new Request(site + path))));
+    purged += deleted.filter(Boolean).length;
+  }
+  return c.json({ num, checked: paths.length, purged });
 });
 
 // One-off backfill for posts inserted before url_key existed. Run it a few

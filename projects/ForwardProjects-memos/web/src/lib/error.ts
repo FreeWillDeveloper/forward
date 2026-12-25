@@ -11,6 +11,7 @@ export interface ErrorInfo {
   metadata: Record<string, string>;
 }
 
+export const ERROR_REASON_MEMO_SHARE_CONFLICT = "MEMO_SHARE_CONFLICT";
 export const ERROR_REASON_RATE_LIMITED = "RATE_LIMITED";
 export const ERROR_REASON_CHALLENGE_REQUIRED = "CHALLENGE_REQUIRED";
 export const ERROR_REASON_QUOTA_EXCEEDED = "QUOTA_EXCEEDED";
@@ -191,18 +192,18 @@ export function handleError(
   error: unknown,
   toast: (message: string) => void,
   options?: {
+    /** Names the failed action in the console. Untranslated, so it stays out of the toast. */
     context?: string;
     fallbackMessage?: string;
     onError?: (error: unknown) => void;
   },
 ): void {
-  const contextPrefix = options?.context ? `${options.context}: ` : "";
-  const fallback = options?.fallbackMessage;
-
-  const errorMessage = options?.context ? `${contextPrefix}${getErrorMessage(error, fallback)}` : getErrorMessage(error, fallback);
-
-  console.error(error);
-  toast(errorMessage);
+  if (options?.context) {
+    console.error(`${options.context}:`, error);
+  } else {
+    console.error(error);
+  }
+  toast(getErrorMessage(error, options?.fallbackMessage));
   options?.onError?.(error);
 }
 

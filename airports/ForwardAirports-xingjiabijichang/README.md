@@ -2,28 +2,18 @@
 
 <h1 align="center">性价比机场推荐</h1>
 
-<p align="center">
-  <a href="https://proxy.20261917.xyz/xingjiabijichang/"><img src="https://img.shields.io/badge/%F0%9F%8C%90_%E5%9C%A8%E7%BA%BF%E7%BD%91%E9%A1%B5%E7%89%88-%E8%8A%82%E7%82%B9%E5%AE%9E%E6%97%B6%E7%8A%B6%E6%80%81-f48120" alt="在线网页版"></a>
-  <a href="https://proxy.20261917.xyz/probe/"><img src="https://img.shields.io/badge/%F0%9F%93%8A_%E8%8A%82%E7%82%B9%E7%8A%B6%E6%80%81-%E6%AF%8F10%E5%88%86%E9%92%9F%E8%87%AA%E5%8A%A8%E6%8E%A2%E6%B5%8B-1a7f37" alt="节点状态"></a>
-  <a href="https://proxy.20261917.xyz/guide/"><img src="https://img.shields.io/badge/%F0%9F%93%96_%E5%8E%9F%E5%88%9B%E6%95%99%E7%A8%8B-%E5%AE%A2%E6%88%B7%E7%AB%AF%E4%B8%8E%E5%8D%8F%E8%AE%AE%E7%A7%91%E6%99%AE-0969da" alt="原创教程"></a>
-</p>
 
-<p align="center">
-  <strong>简体中文</strong>
-  &nbsp;·&nbsp;
-  <a href="./README_EN.md">English</a>
-</p>
 
-🚀推荐几款最具性价比的机场
+🚀 值得长期持有的高性价比机场精选
 
-本文主要推荐几款性价比非常高的机场，稳定性都非常不错，如果您对冷门节点、带宽峰值有要求，可以看看下面机场详情。请多备用几个机场，以防止失联。任何机场都有跑路的风险，推荐购买月付，以降低风险（本消息不针对任何机场）。
+这里精选了几款性价比出色的机场，线路稳定，对冷门节点和带宽峰值有要求的朋友可以直接看下方详情。请多备用几个机场，以防止失联。任何机场都有跑路的风险，推荐购买月付，以降低风险（本消息不针对任何机场）。
 
-如果对于稳定性也没有特殊的需求，可以参考我的另一篇文档[低价机场推荐](https://github.com/KaWaIDeSuNe/dijiajichang) 最低仅一包辣条的价格。
+如果对于稳定性也没有特殊的需求，可以参考我的另一篇文档[低价机场推荐](https://github.com/yume3210/dijiajichang) 最低仅一包辣条的价格。
 
 🌐 [在线网页版(阅读体验更佳)](https://proxy.20261917.xyz/xingjiabijichang/) · 📊 [节点状态实时监控(每 10 分钟自动探测)](https://proxy.20261917.xyz/probe/) · 📖 [客户端下载与原创教程](https://proxy.20261917.xyz/guide/)
 
 
-如果本项目对您有所帮助，欢迎 [Star](https://github.com/KaWaIDeSuNe/xingjiabijichang)，您的支持是我更新的动力！
+如果本项目对您有所帮助，欢迎 [Star](https://github.com/yume3210/xingjiabijichang)，您的支持是我更新的动力！
 
 
 
@@ -32,43 +22,32 @@
 
 ## 机场限时优惠
 
+#### 龙猫云
+圣诞与 2027 元旦双节优惠 
 
-暂无
+优惠详情：月付 / 季度 / 半年付：享 85 折优惠码：**202785**
 
----
+年付（1年）/ 2年付 /3年付：享 8 折（超值推荐🔥）优惠码：**202780**
 
-## 一、飞兔云(9.9/月118G)
-
-官网地址1:[点击进入](https://vip.xn--h5qy75o.vip/#/register?code=4ZoNj0zb)
-
-官网地址2:[点击进入](https://xn--9kq10e0y7h.site/index.html?register=4ZoNj0zb)
+活动时间：即日起 — 2027年1月20日 23:59
 
 
-机场特色:签到送流量
+#### EF Network
+🎄 双旦限时优惠 | HOLIDAY SALE
 
-主观评价: 大型机场中转机场，80+多个节点，整体质量非常不错，冷门节点多，稳定性很不错，性价比也很可以，一次性套餐的价格算是比较便宜的。
+🎟 优惠码：**ef666**
 
-使用方式: 🟢 支持官方客户端 🟢支持第三方客户端 
+🔥 全场 85 折 · 15% OFF
 
-过境线路：Amazon（日本）、直连（冷门节点直连）
-
-
-🟢推荐购买人群：联通、移动用户   🔴不推荐人群：电信用户
-
-套餐价格:
-<img width="2045" height="1514" alt="image" src="https://github.com/user-attachments/assets/66110f9c-1c4e-427e-8c3b-ae05d0bb2246" />
-
-
-
-
-[飞兔云测速、解锁、线路分析详情](https://proxy.20261917.xyz/xingjiabijichang/%E6%B5%8B%E8%AF%84/%E9%A3%9E%E5%85%94%E4%BA%91.html) · [📊 节点状态](https://proxy.20261917.xyz/probe/#飞兔云)
+⏰ 活动时间：
+12.24 00:00 — 01.04 00:00
 
 
 
 
 ---
 
-## 二、紅葉(10/月158G)
+## 一、紅葉(10/月158G)
 
 
 官网地址1:[点击进入](https://www.紅葉.site/auth/register?code=V9cquaO2)
@@ -94,6 +73,34 @@
 
 [紅葉测速、解锁、线路分析详情](https://proxy.20261917.xyz/xingjiabijichang/%E6%B5%8B%E8%AF%84/%E7%B4%85%E8%91%89.html) · [📊 节点状态](https://proxy.20261917.xyz/probe/#紅葉)
 
+
+---
+
+## 二、飞兔云(9.9/月118G)
+
+官网地址1:[点击进入](https://vip.xn--h5qy75o.vip/#/register?code=4ZoNj0zb)
+
+官网地址2:[点击进入](https://xn--9kq10e0y7h.site/index.html?register=4ZoNj0zb)
+
+
+机场特色:签到送流量
+
+主观评价: 大型机场中转机场，80+多个节点，整体质量非常不错，冷门节点多，稳定性很不错，性价比也很可以，一次性套餐的价格算是比较便宜的。（有用户反馈最近节点不太稳定，谨慎购买）
+
+使用方式: 🟢 支持官方客户端 🟢支持第三方客户端 
+
+过境线路：Amazon（日本）、直连（冷门节点直连）
+
+
+🟢推荐购买人群：联通、移动用户   🔴不推荐人群：电信用户
+
+套餐价格:
+<img width="2045" height="1514" alt="image" src="https://github.com/user-attachments/assets/66110f9c-1c4e-427e-8c3b-ae05d0bb2246" />
+
+
+
+
+[飞兔云测速、解锁、线路分析详情](https://proxy.20261917.xyz/xingjiabijichang/%E6%B5%8B%E8%AF%84/%E9%A3%9E%E5%85%94%E4%BA%91.html) · [📊 节点状态](https://proxy.20261917.xyz/probe/#飞兔云)
 
 
 
@@ -207,9 +214,9 @@ ping图：
 官网地址1:[点击进入](https://www.z1z1.xyz/#/register?code=jTkEdr8s)
 
 
-特色：购买套餐送Emby账户，解锁全球Netflix、Disney+、Hulu、HBO Max、BBC iPlayer 等全平台流媒体服务，看片无障碍，游戏、日常办公也同样丝滑流畅。
+特色：解锁全球Netflix、Disney+、Hulu、HBO Max、BBC iPlayer 等全平台流媒体服务，看片无障碍，游戏、日常办公也同样丝滑流畅。
 
-主观评价: 很多冷门节点，还有一些家宽节点，入口与出口网络供应商覆盖极广，总体稳定性不太好，只推荐需要家宽节点或特殊封锁时间点购买。
+主观评价: 很多冷门节点，还有一些家宽节点，入口与出口网络供应商覆盖极广，总体稳定性不太好，只推荐需要家宽节点或特殊封锁时间点购买，推荐经常使用Codex、ClaudeCode使用此家宽节点以防降至。
 
 使用方式: 🟢 支持官方客户端 🟢支持第三方客户端 
 
@@ -301,16 +308,15 @@ ping图：
 
 ## 机场测试工具
 
-[NekoSpeed](https://github.com/KaWaIDeSuNe/NekoSpeed)，基于Go语言开发开源测试工具已上线，目前还在持续优化中，欢迎大家提出宝贵的建议，后续测试详情图计划由本项目生成。 
+[NekoSpeed](https://github.com/yume3210/NekoSpeed)，基于Go语言开发开源测试工具已上线，目前还在持续优化中，欢迎大家提出宝贵的建议，后续测试详情图计划由本项目生成。 
 
-## Coding Plan推荐 
 
-codex套餐或deepseek api
+---
+## VPS选购与搭建指南
+
+机场适合绝大多数人，但总有一些需求是机场共享节点满足不了的：ChatGPT降智、Claude风控、TikTok/AI 账号需要固定干净的原生IP。这时就该考虑租一台自己的VPS自建节点。
+
+[网络代理VPS选购指南与搭建](https://proxy.20261917.xyz/guide/vps-proxy-guide.html)
 
 ---
 如果您有任何需求、问题或建议，欢迎提出。
-
-## Star 历史
-
-![Star History Chart](https://star-history.dera.page/svg?repos=KaWaIDeSuNe/xingjiabijichang&type=Date)
-

@@ -264,7 +264,8 @@ export type ListMemosRequest = Message<"memos.api.ListMemosRequest"> & {
    *   created_ts / updated_ts (timestamp), pinned (bool),
    *   visibility (string: PRIVATE | PROTECTED | PUBLIC | SPACE),
    *   space (string resource name, or null when the memo has no space;
-   *     supports == and comparisons against null, e.g. space != null),
+   *     supports ==, !=, and in; space != "spaces/team" keeps memos that have
+   *     no space, and each space named must be one the caller is a member of),
    *   parent (string resource name of the memo this one comments on, or null
    *     for a top-level memo; supports == and comparisons against null),
    *   tags (list<string>; match with `"work" in tags`, not `tag == "work"`),
@@ -278,6 +279,8 @@ export type ListMemosRequest = Message<"memos.api.ListMemosRequest"> & {
    * Examples:
    *   pinned == true && visibility == "PUBLIC"
    *   space == "spaces/team" or space == null
+   *   space != "spaces/team" (memos outside spaces/team)
+   *   space in ["spaces/team", "spaces/family"]
    *   parent == null (top-level memos only)
    *   parent == "memos/abc" (the comments on one memo)
    *   tags.exists(t, t == "urgent")
@@ -419,7 +422,9 @@ export type UpdateMemoRequest = Message<"memos.api.UpdateMemoRequest"> & {
   /**
    * Required. The fields to update. Supported paths: content, visibility,
    * space, pinned, state, create_time, update_time, location, attachments,
-   * relations.
+   * relations. The paths location.placeholder, location.latitude, and
+   * location.longitude update one field of the location; a memo without a
+   * location needs both coordinates.
    *
    * @generated from field: google.protobuf.FieldMask update_mask = 2;
    */
@@ -1329,7 +1334,11 @@ export const VisibilitySchema: GenEnum<Visibility> = /*@__PURE__*/
 
 /**
  * MemoService manages memos and their attachments, relations, comments,
- * reactions, and share links.
+ * reactions, and share links. Memo management is available to the creator
+ * and instance administrators. An active administrator of the assigned Space
+ * can also manage NORMAL memos with SPACE, PROTECTED or PUBLIC visibility.
+ * Management does not change authorship or override audience, membership or
+ * attachment ownership rules.
  *
  * @generated from service memos.api.MemoService
  */
@@ -1370,8 +1379,9 @@ export const MemoService: GenService<{
     output: typeof MemoSchema;
   },
   /**
-   * UpdateMemo updates the memo fields listed in update_mask. Requires the memo
-   * creator or an instance administrator.
+   * UpdateMemo updates the fields listed in update_mask. Requires memo
+   * management permission. When a Space admin archives another user's memo
+   * or makes it private, the response contains only the memo name.
    *
    * @generated from rpc memos.api.MemoService.UpdateMemo
    */
@@ -1383,7 +1393,7 @@ export const MemoService: GenService<{
   /**
    * DeleteMemo deletes the named memo and its comment subtree, including nested
    * replies and their owned resources. It removes incident relations for all
-   * deleted memos. Requires the memo creator or an instance administrator.
+   * deleted memos. Requires memo management permission.
    *
    * @generated from rpc memos.api.MemoService.DeleteMemo
    */
@@ -1419,8 +1429,7 @@ export const MemoService: GenService<{
   /**
    * SetMemoAttachments replaces the full set of attachments on a memo with the
    * provided list (not an append). Pass the complete desired set; an empty list
-   * clears all attachments. Idempotent. Requires the memo creator or an
-   * instance administrator.
+   * clears all attachments. Idempotent. Requires memo management permission.
    *
    * @generated from rpc memos.api.MemoService.SetMemoAttachments
    */
@@ -1442,8 +1451,7 @@ export const MemoService: GenService<{
   },
   /**
    * SetMemoRelations replaces the full set of relations on a memo with the
-   * provided list. An empty list clears them. Requires the memo creator or an
-   * instance administrator.
+   * provided list. An empty list clears them. Requires memo management permission.
    *
    * @generated from rpc memos.api.MemoService.SetMemoRelations
    */
@@ -1486,8 +1494,7 @@ export const MemoService: GenService<{
     output: typeof ReactionSchema;
   },
   /**
-   * ListMemoShares lists all share links for a memo. Requires the memo creator
-   * or an instance administrator.
+   * ListMemoShares lists all share links for a memo. Requires memo management permission.
    *
    * @generated from rpc memos.api.MemoService.ListMemoShares
    */
@@ -1497,9 +1504,8 @@ export const MemoService: GenService<{
     output: typeof ListMemoSharesResponseSchema;
   },
   /**
-   * CreateMemoShare creates a share link for a memo. Requires the memo creator
-   * or an instance administrator. Only active memos without SPACE visibility
-   * can be shared.
+   * CreateMemoShare creates a share link for a memo. Requires memo management
+   * permission. Only active memos without SPACE visibility can be shared.
    *
    * @generated from rpc memos.api.MemoService.CreateMemoShare
    */
@@ -1509,8 +1515,7 @@ export const MemoService: GenService<{
     output: typeof MemoShareSchema;
   },
   /**
-   * DeleteMemoShare revokes a share link. Requires the memo creator or an
-   * instance administrator.
+   * DeleteMemoShare revokes a share link. Requires memo management permission.
    *
    * @generated from rpc memos.api.MemoService.DeleteMemoShare
    */

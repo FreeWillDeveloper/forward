@@ -4,9 +4,8 @@ import { useMemo } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { updateDevicePreferences, useDevicePreferences } from "@/hooks/useDevicePreferences";
 import { useUpdateUserGeneralSetting } from "@/hooks/useUserQueries";
-import { canKeepReadingCopy, clearReadingCopy, syncImageCache } from "@/lib/offline/reading-copy";
 import { UserSetting_GeneralSetting, UserSetting_GeneralSettingSchema } from "@/types/proto/api/user_service_pb";
-import { loadLocale, useTranslate } from "@/utils/i18n";
+import { getLocaleWithFallback, loadLocale, useTranslate } from "@/utils/i18n";
 import { convertVisibilityFromString, DEFAULT_VISIBILITY_OPTIONS } from "@/utils/memo";
 import { loadTheme } from "@/utils/theme";
 import LocaleSelect from "../LocaleSelect";
@@ -21,13 +20,6 @@ const PreferencesSection = () => {
   const { currentUser, userGeneralSetting: generalSetting, refetchSettings } = useAuth();
   const { mutate: updateUserGeneralSetting, isPending: isUpdatingGeneralSetting } = useUpdateUserGeneralSetting(currentUser?.name);
   const devicePreferences = useDevicePreferences();
-
-  // Turning the reading copy off deletes it at once; turning it on lets it fill again.
-  const handleKeepOnDeviceChange = (keepOnDevice: boolean) => {
-    updateDevicePreferences({ keepOnDevice });
-    if (!keepOnDevice) void clearReadingCopy();
-    void syncImageCache(Boolean(currentUser));
-  };
 
   const handleLocaleSelectChange = (locale: Locale) => {
     // Apply locale immediately for instant UI feedback and persist to localStorage
@@ -88,7 +80,6 @@ const PreferencesSection = () => {
   const setting: UserSetting_GeneralSetting =
     generalSetting ||
     create(UserSetting_GeneralSettingSchema, {
-      locale: "en",
       memoVisibility: "PRIVATE",
       theme: "system",
       saveMediaMetadata: false,
@@ -99,7 +90,7 @@ const PreferencesSection = () => {
       <SettingGroup title={t("setting.preference.appearance-title")} description={t("setting.preference.appearance-description")}>
         <SettingList>
           <SettingListItem label={t("common.language")} description={t("setting.preference.language-description")}>
-            <LocaleSelect value={setting.locale} onChange={handleLocaleSelectChange} />
+            <LocaleSelect value={getLocaleWithFallback(setting.locale)} onChange={handleLocaleSelectChange} />
           </SettingListItem>
 
           <SettingListItem label={t("setting.preference.theme")} description={t("setting.preference.theme-description")}>
@@ -182,6 +173,17 @@ const PreferencesSection = () => {
             />
           </SettingListItem>
 
+          <SettingListItem
+            label={t("setting.preference.edit-in-focus-mode")}
+            description={t("setting.preference.edit-in-focus-mode-description")}
+          >
+            <Switch
+              aria-label={t("setting.preference.edit-in-focus-mode")}
+              checked={devicePreferences.editInFocusMode}
+              onCheckedChange={(editInFocusMode) => updateDevicePreferences({ editInFocusMode })}
+            />
+          </SettingListItem>
+
           <SettingListItem label={t("memo.compact-mode")} description={t("memo.grid-compact-hint")}>
             <Switch
               aria-label={t("memo.compact-mode")}
@@ -195,20 +197,6 @@ const PreferencesSection = () => {
               aria-label={t("memo.full-width")}
               checked={devicePreferences.fullWidth}
               onCheckedChange={(fullWidth) => updateDevicePreferences({ fullWidth })}
-            />
-          </SettingListItem>
-
-          <SettingListItem
-            label={t("offline.keep-on-device")}
-            // A browser only lets the app start with no network on HTTPS or localhost. Elsewhere
-            // the switch stays in place, off, and says why.
-            description={canKeepReadingCopy() ? t("offline.keep-on-device-description") : t("offline.needs-https")}
-          >
-            <Switch
-              aria-label={t("offline.keep-on-device")}
-              checked={canKeepReadingCopy() && devicePreferences.keepOnDevice}
-              disabled={!canKeepReadingCopy()}
-              onCheckedChange={handleKeepOnDeviceChange}
             />
           </SettingListItem>
 
