@@ -110,7 +110,7 @@
 
 
 
-官网地址1:[点击进入](https://a22.qytaff01.cc/verify?next=%2Fregister%3Faff%3DymkMqBTU)
+官网地址1:[点击进入](https://a22.qytaff01.cc/register?aff=ymkMqBTU)
 
 官网地址2:[点击进入](https://ivt01.qytaff.cc/register?aff=ymkMqBTU)
 
