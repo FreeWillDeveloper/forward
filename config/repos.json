@@ -2,17 +2,17 @@
   "repositories": [
     {
       "name": "ForwardAirports-xingjiabijichang",
-      "url": "https://github.com/KaWaIDeSuNe/xingjiabijichang",
+      "url": "https://github.com/yume3210/xingjiabijichang",
       "branch": "main",
       "target_dir": "airports/ForwardAirports-xingjiabijichang",
-      "description": "ForwardAirports by KaWaIDeSuNe - 性价比机场推荐"
+      "description": "ForwardAirports by yume3210 - 性价比机场推荐"
     },
     {
       "name": "ForwardAirports-dijiajichang",
-      "url": "https://github.com/KaWaIDeSuNe/dijiajichang",
+      "url": "https://github.com/yume3210/dijiajichang",
       "branch": "main",
       "target_dir": "airports/ForwardAirports-dijiajichang",
-      "description": "ForwardAirports by KaWaIDeSuNe - 低价机场推荐"
+      "description": "ForwardAirports by yume3210 - 低价机场推荐"
     },
     {
       "name": "ForwardAirports-Share-SSR-V2ray",
