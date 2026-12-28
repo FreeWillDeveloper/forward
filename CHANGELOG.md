@@ -1,4 +1,90 @@
 # 更新日志\n
+## [ForwardAirports-xingjiabijichang] - 2026-12-28 01:47:58
+- 仓库: https://github.com/yume3210/xingjiabijichang
+- 分支: main
+- 新增: 345ecd87a42e37db3e56511b869febc3e55713d6
+
+## [ForwardAirports-dijiajichang] - 2026-12-28 01:47:58
+- 仓库: https://github.com/yume3210/dijiajichang
+- 分支: main
+- 新增: 6157fedf8ef711f8449de85e6955ccd00a238ee4
+
+## [ForwardAirports-Share-SSR-V2ray] - 2026-12-28 01:47:58
+- 仓库: https://github.com/selierlin/Share-SSR-V2ray
+- 分支: master
+- 新增: 39b69b40b0035f5ee4dc8d9c7e02eb91a7291934
+
+## [ForwardAirports-clashfree] - 2026-12-28 01:47:58
+- 仓库: https://github.com/clashv2ray-hub/clashfree
+- 分支: main
+- 新增: e2a1c1392aa87a32da5440623df795ac648febd3
+
+## [ForwardProjects-SmsForwarder] - 2026-12-28 01:47:58
+- 仓库: https://github.com/pppscn/SmsForwarder
+- 分支: main
+- 新增: d7e5d56ef4dac6a4b460f910e3c39ed9b1c617d1
+
+## [ForwardDownloads-Are-u-ok] - 2026-12-28 01:47:58
+- 仓库: https://github.com/bcseputetto/Are-u-ok
+- 分支: master
+- 新增: 0023e38434ec9cce8249c25e4ecdce6f87d085ae
+
+## [ForwardProjects-memos] - 2026-12-28 01:47:58
+- 仓库: https://github.com/usememos/memos
+- 分支: main
+- 新增: 1e57c502eb54ccda68df6999ad7fc4f137c4cb31
+
+## [ForwardCollections-chinese-independent-blogs] - 2026-12-28 01:47:58
+- 仓库: https://github.com/timqian/chinese-independent-blogs
+- 分支: master
+- 新增: cac93d5169848014378b9d831f267a1813aefeb5
+
+## [ForwardCollections-WindowsTools] - 2026-12-28 01:47:58
+- 仓库: https://github.com/antatura/WindowsTools
+- 分支: master
+- 新增: 8cac55f178a7827f2b9d7aca65810dc1f16b6199
+
+## [ForwardCollections-fe-interview] - 2026-12-28 01:47:58
+- 仓库: https://github.com/haizlin/fe-interview
+- 分支: master
+- 新增: 79bab2c2a203705e1201051ae8c80b752a3d439e
+
+## [ForwardAI-easy-vibe] - 2026-12-28 01:47:58
+- 仓库: https://github.com/datawhalechina/easy-vibe
+- 分支: main
+- 新增: 87079ea7db451637b16c2b3619c29cd560a62644
+
+## [ForwardAI-ai-engineering-hub] - 2026-12-28 01:47:58
+- 仓库: https://github.com/patchy631/ai-engineering-hub
+- 分支: main
+- 新增: 042aeb5067384981eeba6a07fa882f436bb1660d
+
+## [ForwardAI-learn-claude-code] - 2026-12-28 01:47:58
+- 仓库: https://github.com/shareAI-lab/learn-claude-code
+- 分支: main
+- 新增: 448c75bb596917ad196cc1fb7558f459c5c50fdd
+
+## [ForwardDownloads-extensions] - 2026-12-28 01:47:58
+- 仓库: https://github.com/keiyoushi/extensions
+- 分支: repo
+- 新增: 305ddb23b26da0a3da64f47f83ad2a972b1003ab
+
+## [ForwardCollections-free-programming-books-zh_CN] - 2026-12-28 01:47:58
+- 仓库: https://github.com/justjavac/free-programming-books-zh_CN
+- 分支: main
+- 新增: cc1108ac90f53a1fd4f773b61f5c6b91b91389ca
+
+## [ForwardTVBox-tvyuan-AutoUpdate] - 2026-12-28 01:47:58
+- 仓库: https://github.com/25175/tvyuan
+- 分支: master
+- 新增: b2ac25321381691667d25a9d1b0da6aab49bd923
+
+## [ForwardAI-tvbox-sources-AutoUpdate] - 2026-12-28 01:47:58
+- 仓库: https://github.com/jifeng250/tvbox-sources
+- 分支: main
+- 新增: 22d8b6e966bf9265d39a88e11196d9c5f3fbb5e6
+
+
 ## [ForwardAirports-xingjiabijichang] - 2026-12-27 18:45:42
 - 仓库: https://github.com/yume3210/xingjiabijichang
 - 分支: main
