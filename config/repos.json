@@ -99,6 +99,13 @@
       "description": "ForwardDownloads by keiyoushi - extensions Tachiyomi扩展安装包"
     },
     {
+      "name": "ForwardDownloads-V2Ray路由规则文件",
+      "url": "https://github.com/Loyalsoldier/v2ray-rules-dat",
+      "branch": "master",
+      "target_dir": "downloads/ForwardDownloads-V2Ray路由规则文件",
+      "description": "ForwardDownloads by Loyalsoldier - V2Ray 路由规则文件加强版"
+    },
+    {
       "name": "ForwardCollections-free-programming-books-zh_CN",
       "url": "https://github.com/justjavac/free-programming-books-zh_CN",
       "branch": "main",
