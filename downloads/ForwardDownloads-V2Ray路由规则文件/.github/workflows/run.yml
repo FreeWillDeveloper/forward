@@ -1,0 +1,207 @@
+name: Build V2Ray rules dat files
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 22 * * *"
+  pull_request:
+    branches:
+      - master
+    paths-ignore:
+      - "**/README.md"
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Set variables
+        run: |
+          echo "RELEASE_NAME=Released on $(date +%Y%m%d%H%M)" >> $GITHUB_ENV
+          echo "TAG_NAME=$(date +%Y%m%d%H%M)" >> $GITHUB_ENV
+          echo "GFWLIST_URL=https://raw.githubusercontent.com/gfwlist/gfwlist/refs/heads/master/list.txt" >> $GITHUB_ENV
+          echo "CHINA_DOMAINS_URL=https://raw.githubusercontent.com/felixonmars/dnsmasq-china-list/master/accelerated-domains.china.conf" >> $GITHUB_ENV
+          echo "GOOGLE_DOMAINS_URL=https://raw.githubusercontent.com/felixonmars/dnsmasq-china-list/master/google.china.conf" >> $GITHUB_ENV
+          echo "APPLE_DOMAINS_URL=https://raw.githubusercontent.com/felixonmars/dnsmasq-china-list/master/apple.china.conf" >> $GITHUB_ENV
+          echo "EASYLISTCHINA_EASYLIST_REJECT_URL=https://easylist-downloads.adblockplus.org/easylistchina+easylist.txt" >> $GITHUB_ENV
+          echo "PETERLOWE_REJECT_URL=https://pgl.yoyo.org/adservers/serverlist.php?hostformat=hosts&showintro=1&mimetype=plaintext" >> $GITHUB_ENV
+          echo "ADGUARD_DNS_REJECT_URL=https://adguardteam.github.io/AdGuardSDNSFilter/Filters/filter.txt" >> $GITHUB_ENV
+          echo "DANPOLLOCK_REJECT_URL=https://someonewhocares.org/hosts/hosts" >> $GITHUB_ENV
+          echo "AWAVENUE_ADS_REJECT_URL=https://raw.githubusercontent.com/TG-Twilight/AWAvenue-Ads-Rule/main/Filters/AWAvenue-Ads-Rule-Geosite-Only.Ads.txt" >> $GITHUB_ENV
+          echo "CUSTOM_DIRECT=https://raw.githubusercontent.com/Loyalsoldier/domain-list-custom/release/cn.txt" >> $GITHUB_ENV
+          echo "CUSTOM_PROXY=https://raw.githubusercontent.com/Loyalsoldier/domain-list-custom/release/geolocation-!cn.txt" >> $GITHUB_ENV
+          echo "GREATFIRE_ANALYZER_URL=https://raw.githubusercontent.com/Loyalsoldier/cn-blocked-domain/release/domains.txt" >> $GITHUB_ENV
+          echo "WIN_SPY=https://raw.githubusercontent.com/crazy-max/WindowsSpyBlocker/master/data/hosts/spy.txt" >> $GITHUB_ENV
+          echo "WIN_UPDATE=https://raw.githubusercontent.com/crazy-max/WindowsSpyBlocker/master/data/hosts/update.txt" >> $GITHUB_ENV
+          echo "WIN_EXTRA=https://raw.githubusercontent.com/crazy-max/WindowsSpyBlocker/master/data/hosts/extra.txt" >> $GITHUB_ENV
+        shell: bash
+
+      - name: Checkout codebase
+        uses: actions/checkout@v7
+
+      - name: Checkout v2fly/domain-list-community
+        uses: actions/checkout@v7
+        with:
+          repository: v2fly/domain-list-community
+          path: community
+
+      - name: Checkout cokebar/gfwlist2dnsmasq
+        uses: actions/checkout@v7
+        with:
+          repository: cokebar/gfwlist2dnsmasq
+          path: gfwlist2dnsmasq
+
+      - name: Setup Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: ./community/go.mod
+          cache-dependency-path: ./community/go.sum
+
+      - name: Get geoip.dat related files
+        run: |
+          wget https://github.com/Loyalsoldier/geoip/raw/release/geoip.dat
+          wget https://github.com/Loyalsoldier/geoip/raw/release/geoip.dat.sha256sum
+
+      - name: Generate GFWList domains
+        run: |
+          cd gfwlist2dnsmasq || exit 1
+          chmod +x ./gfwlist2dnsmasq.sh
+          ./gfwlist2dnsmasq.sh -l -o ./temp-gfwlist.txt
+          curl -L --retry 3 --fail-with-body "$GFWLIST_URL" | perl -ne '/^(?:(?:\|\|)|(?:\|https?:\/\/))?([a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)$/ && print "$1\n"' >> ./temp-gfwlist.txt
+
+      - name: Get and add direct domains into temp-direct.txt file
+        run: |
+          touch temp-direct.txt
+          curl -L --retry 3 --fail-with-body "$CUSTOM_DIRECT" >> temp-direct.txt
+          curl -L --retry 3 --fail-with-body "$CHINA_DOMAINS_URL" | perl -ne '/^server=\/([^\/]+)\// && print "$1\n"' >> temp-direct.txt
+
+      - name: Get and add proxy domains into temp-proxy.txt file
+        run: |
+          touch temp-proxy.txt
+          cat ./gfwlist2dnsmasq/temp-gfwlist.txt >> temp-proxy.txt
+          curl -L --retry 3 --fail-with-body "$CUSTOM_PROXY"       | grep -Ev '(:@cn$|:@cn,|,@cn$|,@cn,)'              >> temp-proxy.txt
+          curl -L --retry 3 --fail-with-body "$GOOGLE_DOMAINS_URL" | perl -ne '/^server=\/([^\/]+)\// && print "$1\n"' >> temp-proxy.txt
+          curl -L --retry 3 --fail-with-body "$APPLE_DOMAINS_URL"  | perl -ne '/^server=\/([^\/]+)\// && print "$1\n"' >> temp-proxy.txt
+
+      - name: Get and add reject domains into temp-reject.txt file
+        run: |
+          touch temp-reject.txt
+          curl -L --retry 3 --fail-with-body "$AWAVENUE_ADS_REJECT_URL" >> temp-reject.txt
+          curl -L --retry 3 --fail-with-body "$EASYLISTCHINA_EASYLIST_REJECT_URL" | perl -ne '/^\|\|((?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)+[a-zA-Z]{2,63})(?:\^|\^\$third-party)$/ && print "$1\n"' >> temp-reject.txt
+          curl -L --retry 3 --fail-with-body "$ADGUARD_DNS_REJECT_URL"            | perl -ne '/^\|\|((?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)+[a-zA-Z]{2,63})(?:\^|\^\$third-party)$/ && print "$1\n"' >> temp-reject.txt
+          curl -L --retry 3 --fail-with-body "$PETERLOWE_REJECT_URL"              | perl -ne '/^127\.0\.0\.1\s([-_0-9a-zA-Z]+(\.[-_0-9a-zA-Z]+){1,64})$/ && print "$1\n"'                                         >> temp-reject.txt
+          curl -L --retry 3 --fail-with-body "$DANPOLLOCK_REJECT_URL"             | perl -ne '/^127\.0\.0\.1\s([-_0-9a-zA-Z]+(\.[-_0-9a-zA-Z]+){1,64})/ && print "$1\n"' | sed '1d'                               >> temp-reject.txt
+
+      - name: Add custom proxy, direct and reject domains to related temp files
+        run: |
+          cat ./custom-rules/proxy.txt  >> temp-proxy.txt
+          cat ./custom-rules/direct.txt >> temp-direct.txt
+          cat ./custom-rules/reject.txt >> temp-reject.txt
+
+      - name: Write intermediate rules to related lists in "data" directory
+        run: |
+          cat temp-direct.txt | sed -E 's/:(@[^[:space:]]+)$/ \1/; s/,@/ @/g' > ./community/data/cn
+          cat temp-proxy.txt  | sed -E 's/:(@[^[:space:]]+)$/ \1/; s/,@/ @/g' > ./community/data/geolocation-\!cn
+          cat temp-reject.txt | sed -E 's/:(@[^[:space:]]+)$/ \1/; s/,@/ @/g' > ./community/data/category-ads-all
+
+      - name: Create `china-list`、`google-cn`、`apple-cn`、`gfw`、`greatfire`、`greatfire-analyzer`、`win-spy`、`win-update`、`win-extra` lists
+        run: |
+          curl -L --retry 3 --fail-with-body "$CHINA_DOMAINS_URL"  | perl -ne '/^server=\/([^\/]+)\// && print "$1\n"'      > ./community/data/china-list
+          curl -L --retry 3 --fail-with-body "$CHINA_DOMAINS_URL"  | perl -ne '/^server=\/([^\/]+)\// && print "$1\n"'      > china-list.txt
+          curl -L --retry 3 --fail-with-body "$GOOGLE_DOMAINS_URL" | perl -ne '/^server=\/([^\/]+)\// && print "full:$1\n"' > ./community/data/google-cn
+          curl -L --retry 3 --fail-with-body "$GOOGLE_DOMAINS_URL" | perl -ne '/^server=\/([^\/]+)\// && print "full:$1\n"' > google-cn.txt
+          curl -L --retry 3 --fail-with-body "$APPLE_DOMAINS_URL"  | perl -ne '/^server=\/([^\/]+)\// && print "full:$1\n"' > ./community/data/apple-cn
+          curl -L --retry 3 --fail-with-body "$APPLE_DOMAINS_URL"  | perl -ne '/^server=\/([^\/]+)\// && print "full:$1\n"' > apple-cn.txt
+          cat ./gfwlist2dnsmasq/temp-gfwlist.txt                 > ./community/data/gfw
+          cat ./community/data/gfw | sort --ignore-case -u       > gfw.txt
+          cat ./community/data/greatfire | sort --ignore-case -u > greatfire.txt
+          curl -L --retry 3 --fail-with-body "$GREATFIRE_ANALYZER_URL" | sort --ignore-case -u        > ./community/data/greatfire-analyzer
+          curl -L --retry 3 --fail-with-body "$GREATFIRE_ANALYZER_URL" | sort --ignore-case -u        > greatfire-analyzer.txt
+          curl -L --retry 3 --fail-with-body "$WIN_SPY"    | grep -E '^0\.0\.0\.0' | awk '{print $2}' > ./community/data/win-spy
+          curl -L --retry 3 --fail-with-body "$WIN_SPY"    | grep -E '^0\.0\.0\.0' | awk '{print $2}' > win-spy.txt
+          curl -L --retry 3 --fail-with-body "$WIN_UPDATE" | grep -E '^0\.0\.0\.0' | awk '{print $2}' > ./community/data/win-update
+          curl -L --retry 3 --fail-with-body "$WIN_UPDATE" | grep -E '^0\.0\.0\.0' | awk '{print $2}' > win-update.txt
+          curl -L --retry 3 --fail-with-body "$WIN_EXTRA"  | grep -E '^0\.0\.0\.0' | awk '{print $2}' > ./community/data/win-extra
+          curl -L --retry 3 --fail-with-body "$WIN_EXTRA"  | grep -E '^0\.0\.0\.0' | awk '{print $2}' > win-extra.txt
+
+      - name: Build intermediate geosite files
+        run: |
+          cd community || exit 1
+          go run ./ --datapath=./data --outputname=geosite.dat --outputdir=./intermediate --exportlists=cn,category-ads-all,geolocation-\!cn
+
+      - name: Remove custom rules in "need-to-remove" files and write final rules
+        run: |
+          grep -Fvxif ./custom-rules/direct-need-to-remove.txt ./community/intermediate/cn.txt               | sed -E 's/:(@[^[:space:]]+)$/ \1/; s/,@/ @/g' > ./community/data/cn
+          grep -Fvxif ./custom-rules/proxy-need-to-remove.txt  ./community/intermediate/geolocation-\!cn.txt | sed -E 's/:(@[^[:space:]]+)$/ \1/; s/,@/ @/g' > ./community/data/geolocation-\!cn
+          grep -Fvxif ./custom-rules/reject-need-to-remove.txt ./community/intermediate/category-ads-all.txt | sed -E 's/:(@[^[:space:]]+)$/ \1/; s/,@/ @/g' > ./community/data/category-ads-all
+
+      - name: Build geosite.dat file
+        run: |
+          cd community || exit 1
+          go run ./ --datapath=./data --outputname=geosite.dat --outputdir=./ --exportlists=cn,category-ads-all,geolocation-\!cn
+          go run ./cmd/datdump/main.go --inputdata=./geosite.dat --outputname=geosite.yml --outputdir=./ --exportlists=_all_
+
+      - name: Write final lists
+        run: |
+          cat ./community/cn.txt               | sed -E 's/^domain:([^:@]+)(:@.*)?$/\1/'                           > direct-list.txt
+          cat ./community/geolocation-\!cn.txt | sed -E 's/^domain:([^:@]+)(:@.*)?$/\1/'                           > proxy-list.txt
+          cat ./community/category-ads-all.txt | sed -E 's/^domain:([^:@]+)(:@.*)?$/\1/'                           > reject-list.txt
+          cat ./community/cn.txt               | perl -ne '/^domain:([a-zA-Z0-9-]{2,63})(:@.+)?$/ && print "$1\n"' > direct-tld-list.txt
+          cat ./community/geolocation-\!cn.txt | perl -ne '/^domain:([a-zA-Z0-9-]{2,63})(:@.+)?$/ && print "$1\n"' > proxy-tld-list.txt
+          cat ./community/category-ads-all.txt | perl -ne '/^domain:([a-zA-Z0-9-]{2,63})(:@.+)?$/ && print "$1\n"' > reject-tld-list.txt
+
+      - name: Move and zip files and generate sha256 hash
+        run: |
+          install -Dp ./geoip.dat                        ./publish/geoip.dat
+          install -Dp ./geoip.dat.sha256sum              ./publish/geoip.dat.sha256sum
+          install -Dp ./community/geosite.dat            ./publish/geosite.dat
+          install -Dp ./community/geosite.yml            ./publish/geosite.yml
+          install -p  {proxy,direct,reject}-tld-list.txt ./publish/
+          install -p  {proxy,direct,reject}-list.txt     ./publish/
+          install -p  {china-list,apple-cn,google-cn,gfw,greatfire,greatfire-analyzer,win-spy,win-update,win-extra}.txt ./publish/
+          cd ./publish || exit 1
+          zip rules.zip {proxy,direct,reject}-list.txt geoip.dat geosite.dat
+          sha256sum geosite.dat > geosite.dat.sha256sum
+          sha256sum geosite.yml > geosite.yml.sha256sum
+          sha256sum rules.zip   > rules.zip.sha256sum
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: output
+          path: ./publish/*
+
+      - name: Git push assets to "release" branch
+        if: github.event_name != 'pull_request'
+        run: |
+          cd publish || exit 1
+          git init
+          git config --local user.name "github-actions[bot]"
+          git config --local user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b release
+          git add .
+          git commit -m "${{ env.RELEASE_NAME }}"
+          git remote add origin "https://${{ github.actor }}:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}"
+          git push -f -u origin release
+
+      - name: Purge jsdelivr CDN
+        if: github.event_name != 'pull_request'
+        run: |
+          cd publish || exit 1
+          for file in $(ls); do
+            curl -i "https://purge.jsdelivr.net/gh/${{ github.repository }}@release/${file}"
+          done
+
+      - name: Delete empty files before uploading assets
+        if: github.event_name != 'pull_request'
+        run: |
+          find ./publish -type f -empty -delete
+
+      - name: Release and upload assets
+        if: github.event_name != 'pull_request'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create ${{ env.TAG_NAME }} --title "${{ env.RELEASE_NAME }}" ./publish/*
