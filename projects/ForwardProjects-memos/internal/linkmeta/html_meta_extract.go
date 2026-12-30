@@ -151,7 +151,7 @@ func extractOEmbedMetadata(data []byte, baseURL *url.URL) (metadataSource, error
 	}
 	return metadataSource{
 		// WordPress sends its rendered title, with entities such as "&#8217;".
-		title:       htmlEntityRegexp.ReplaceAllStringFunc(payload.Title, decodeHTMLEntity),
+		title:       decodeHTMLEntities(payload.Title),
 		description: payload.Description,
 		image:       image,
 	}, nil
@@ -170,8 +170,8 @@ func extractJSONLDMetadata(scripts []string) (page, other metadataSource) {
 		}
 		walkJSONLD(value, func(object map[string]any) {
 			candidate := metadataSource{
-				title:       firstJSONString(object["headline"], object["name"]),
-				description: firstJSONString(object["description"]),
+				title:       decodeHTMLEntities(firstJSONString(object["headline"], object["name"])),
+				description: decodeHTMLEntities(firstJSONString(object["description"])),
 				image:       jsonLDImage(object["image"]),
 			}
 			if candidate.image == "" {
@@ -418,9 +418,9 @@ func firstAttribute(node *html.Node, names ...string) string {
 	return ""
 }
 
-// isUnrenderedElement reports whether an element's text is code or fallback
-// markup that a page does not show. Wikipedia, for example, puts style elements
-// inside its paragraphs.
+// isUnrenderedElement reports whether an element's text is code, fallback
+// markup or an SVG label that a page does not show. Wikipedia, for example, puts
+// style elements inside its paragraphs.
 func isUnrenderedElement(node *html.Node) bool {
 	if node == nil || node.Type != html.ElementNode {
 		return false
@@ -428,6 +428,8 @@ func isUnrenderedElement(node *html.Node) bool {
 	switch strings.ToLower(node.Data) {
 	case "style", "script", "noscript":
 		return true
+	case "title", "desc":
+		return node.Namespace == "svg"
 	default:
 		return false
 	}
@@ -522,6 +524,10 @@ func resolveDocumentBase(pageURL *url.URL, baseHref string) *url.URL {
 		return pageURL
 	}
 	return resolved
+}
+
+func decodeHTMLEntities(text string) string {
+	return htmlEntityRegexp.ReplaceAllStringFunc(text, decodeHTMLEntity)
 }
 
 // decodeHTMLEntity decodes a complete entity and returns any other text as it is.

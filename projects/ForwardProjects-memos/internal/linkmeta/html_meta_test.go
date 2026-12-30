@@ -48,6 +48,18 @@ func TestExtractDocumentMetadataPrecedenceAndFallbacks(t *testing.T) {
 			},
 		},
 		{
+			name: "JSON-LD text with HTML entities",
+			markup: `<html><head><script type="application/ld+json">{
+				"@type":"Article",
+				"headline":"Rock &amp; Roll isn&#8217;t dead",
+				"description":"Q&#038;A with the band, AT&T &copywriting;"
+			}</script></head></html>`,
+			expected: HTMLMeta{
+				Title:       "Rock & Roll isn’t dead",
+				Description: "Q&A with the band, AT&T &copywriting;",
+			},
+		},
+		{
 			name: "JSON-LD graph and image object",
 			markup: `<html><head><script type="application/ld+json">{
 				"@graph": [
@@ -248,6 +260,7 @@ func TestExtractDocumentMetadataSkipsUnrenderedText(t *testing.T) {
 		{name: "style", element: `<style>.mw-parser-output .IPA-label-small{font-size:85%}</style>`},
 		{name: "script", element: `<script>window.ads = [];</script>`},
 		{name: "noscript", element: `<noscript><img src="/lazy.png"></noscript>`},
+		{name: "SVG labels", element: `<svg><title>Listen</title><desc>A speaker</desc><path d="M0 0"/></svg>`},
 	}
 
 	for _, test := range tests {
@@ -449,6 +462,20 @@ func TestHTMLMetaFetcherValidatesResponse(t *testing.T) {
 			}))
 			_, err := fetcher.Get(context.Background(), "http://93.184.216.34/page")
 			require.Error(t, err)
+		})
+	}
+}
+
+func TestHTMLMetaFetcherAcceptsMalformedContentTypeParameter(t *testing.T) {
+	for _, contentType := range []string{"text/html; UTF-8", "text/html;utf-8", "text/html;;charset=utf-8", "text/html; charset="} {
+		t.Run(contentType, func(t *testing.T) {
+			fetcher := newTestFetcher(roundTripFunc(func(req *http.Request) (*http.Response, error) {
+				return response(req, http.StatusOK, contentType, `<html><head><title>Opening hours</title></head></html>`), nil
+			}))
+
+			meta, err := fetcher.Get(context.Background(), "http://93.184.216.34/page")
+			require.NoError(t, err)
+			require.Equal(t, "Opening hours", meta.Title)
 		})
 	}
 }
