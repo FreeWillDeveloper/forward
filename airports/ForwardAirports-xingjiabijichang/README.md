@@ -10,7 +10,7 @@
 
 如果对于稳定性也没有特殊的需求，可以参考我的另一篇文档[低价机场推荐](https://github.com/yume3210/dijiajichang) 最低仅一包辣条的价格。
 
-🌐 [在线网页版(阅读体验更佳)](https://proxy.20261917.xyz/xingjiabijichang/) · 📊 [节点状态实时监控(每 10 分钟自动探测)](https://proxy.20261917.xyz/probe/) · 📖 [客户端下载与原创教程](https://proxy.20261917.xyz/guide/)
+🌐 [在线网页版](https://proxy.20261917.xyz/dijiajichang/) · 📊 [节点状态实时监控(每 10 分钟自动探测)](https://proxy.20261917.xyz/probe/) · 📖 [客户端下载与原创教程](https://proxy.20261917.xyz/guide/) · [免费订阅地址分享](https://github.com/yume3210/dijiajichang/blob/main/%E8%AE%A2%E9%98%85%E5%9C%B0%E5%9D%80%E5%88%86%E4%BA%AB.md)
 
 
 如果本项目对您有所帮助，欢迎 [Star](https://github.com/yume3210/xingjiabijichang)，您的支持是我更新的动力！
